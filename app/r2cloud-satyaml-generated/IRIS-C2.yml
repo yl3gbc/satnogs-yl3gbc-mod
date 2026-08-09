@@ -1,0 +1,15 @@
+# Avots: R2cloud commit ba3b66c
+# GFSK deviation noklusējums: 5000 Hz
+name: "IRIS-C2"
+norad: 58269
+data:
+  &tlm Telemetry:
+    telemetry: ax25
+transmitters:
+  "9600 baud BPSK AX.25 G3RUH downlink":
+    frequency: 400455000
+    modulation: BPSK
+    baudrate: 9600
+    framing: AX.25 G3RUH
+    data:
+    - *tlm

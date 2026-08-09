@@ -1,0 +1,77 @@
+version: '3.8'
+
+services:
+  satnogs_client:
+    volumes:
+      - type: bind
+        source: './app/airspy-flowgraphs/satnogs_afsk1200_ax25.py'
+        target: '/usr/bin/satnogs_afsk1200_ax25.py'
+        read_only: true
+      - type: bind
+        source: './app/airspy-flowgraphs/satnogs_amsat_fox_duv_decoder.py'
+        target: '/usr/bin/satnogs_amsat_fox_duv_decoder.py'
+        read_only: true
+      - type: bind
+        source: './app/airspy-flowgraphs/satnogs_argos_bpsk_ldr.py'
+        target: '/usr/bin/satnogs_argos_bpsk_ldr.py'
+        read_only: true
+      - type: bind
+        source: './app/airspy-flowgraphs/satnogs_bpsk.py'
+        target: '/usr/bin/satnogs_bpsk.py'
+        read_only: true
+      - type: bind
+        source: './app/airspy-flowgraphs/satnogs_cw_decoder.py'
+        target: '/usr/bin/satnogs_cw_decoder.py'
+        read_only: true
+      - type: bind
+        source: './app/airspy-flowgraphs/satnogs_example_flowgraph.py'
+        target: '/usr/bin/satnogs_example_flowgraph.py'
+        read_only: true
+      - type: bind
+        source: './app/airspy-flowgraphs/satnogs_fm.py'
+        target: '/usr/bin/satnogs_fm.py'
+        read_only: true
+      - type: bind
+        source: './app/airspy-flowgraphs/satnogs_fsk_ax100_mode5.py'
+        target: '/usr/bin/satnogs_fsk_ax100_mode5.py'
+        read_only: true
+      - type: bind
+        source: './app/airspy-flowgraphs/satnogs_fsk_ax100_mode6.py'
+        target: '/usr/bin/satnogs_fsk_ax100_mode6.py'
+        read_only: true
+      - type: bind
+        source: './app/airspy-flowgraphs/satnogs_fsk_ax25.py'
+        target: '/usr/bin/satnogs_fsk_ax25.py'
+        read_only: true
+      - type: bind
+        source: './app/airspy-flowgraphs/satnogs_fsk_phasma_decoder.py'
+        target: '/usr/bin/satnogs_fsk_phasma_decoder.py'
+        read_only: true
+      - type: bind
+        source: './app/airspy-flowgraphs/satnogs_genesis_fsk.py'
+        target: '/usr/bin/satnogs_genesis_fsk.py'
+        read_only: true
+      - type: bind
+        source: './app/airspy-flowgraphs/satnogs_iq_receiver.py'
+        target: '/usr/bin/satnogs_iq_receiver.py'
+        read_only: true
+      - type: bind
+        source: './app/airspy-flowgraphs/satnogs_noaa_apt_decoder.py'
+        target: '/usr/bin/satnogs_noaa_apt_decoder.py'
+        read_only: true
+      - type: bind
+        source: './app/airspy-flowgraphs/satnogs_qubik_telem.py'
+        target: '/usr/bin/satnogs_qubik_telem.py'
+        read_only: true
+      - type: bind
+        source: './app/airspy-flowgraphs/satnogs_reaktor_hello_world_fsk9600_decoder.py'
+        target: '/usr/bin/satnogs_reaktor_hello_world_fsk9600_decoder.py'
+        read_only: true
+      - type: bind
+        source: './app/airspy-flowgraphs/satnogs_sstv_pd120_demod.py'
+        target: '/usr/bin/satnogs_sstv_pd120_demod.py'
+        read_only: true
+      - type: bind
+        source: './app/airspy-flowgraphs/satnogs_unknown_transmission.py'
+        target: '/usr/bin/satnogs_unknown_transmission.py'
+        read_only: true

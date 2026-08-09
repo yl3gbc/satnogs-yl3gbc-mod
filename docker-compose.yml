@@ -1,0 +1,51 @@
+version: '3.8'
+
+services:
+  rigctld:
+    image: librespace/hamlib:latest
+    user: '500'
+    read_only: true
+    environment:
+      MODEL: '1'
+      PORT: '4532'
+    restart: 'unless-stopped'
+    command: 'rigctld'
+
+  satnogs_client:
+    image: librespace/satnogs-client:master-unstable
+    user: '500'
+    read_only: true
+    init: true
+    depends_on:
+      - rigctld
+    env_file:
+      - ./station.env
+    environment:
+      SATNOGS_RIG_IP: 'rigctld'
+      SATNOGS_RIG_PORT: '4532'
+    command: 'satnogs-client'
+    device_cgroup_rules:
+      - 'c 189:* rwm'
+    devices:
+      - '/dev/bus/usb'
+    volumes:
+      - type: 'tmpfs'
+        target: '/tmp'
+      - type: 'bind'
+        source: '/mnt/satnogs-iq'
+        target: '/satnogs-iq'
+      - type: 'bind'
+        source: './app'
+        target: '/app'
+      - type: 'bind'
+        source: './app/satyaml-runtime'
+        target: '/usr/lib/python3/dist-packages/satellites/satyaml'
+        read_only: true
+      - type: 'volume'
+        source: 'satnogs-client-latest'
+        target: '/var/lib/satnogs-client'
+    restart: 'unless-stopped'
+    stop_grace_period: 1s
+
+volumes:
+  satnogs-client-latest:

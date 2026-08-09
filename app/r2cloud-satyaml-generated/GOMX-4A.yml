@@ -1,0 +1,17 @@
+# Avots: R2cloud commit ba3b66c
+# R2cloud AX100 atbilst ASM+Golay režīmam
+# Telemetrija: csp
+name: "GOMX-4A"
+norad: 43197
+data:
+  &tlm Telemetry:
+    telemetry: csp
+transmitters:
+  9600 baud FSK AX100 downlink:
+    frequency: 400800000
+    modulation: FSK
+    baudrate: 9600
+    framing: AX100 ASM+Golay
+    deviation: 5000
+    data:
+    - *tlm

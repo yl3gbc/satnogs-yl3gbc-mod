@@ -1,0 +1,18 @@
+# Avots: https://github.com/kenchangh/kensat
+# SatNOGS pagaidu NORAD; pēc Transporter-18 starta jāaizstāj ar īsto NORAD.
+# AX.25 parametri pārbaudīti KENSAT ax25.h un pluto_rx_ax25.py.
+
+name: KENSAT
+norad: 98372
+data:
+  &tlm Telemetry:
+    telemetry: ax25
+transmitters:
+  9k6 GFSK AX.25 G3RUH downlink:
+    frequency: 437.080e+6
+    modulation: FSK
+    baudrate: 9600
+    deviation: 3000
+    framing: AX.25 G3RUH
+    data:
+    - *tlm

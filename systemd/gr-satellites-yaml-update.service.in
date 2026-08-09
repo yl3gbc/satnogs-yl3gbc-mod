@@ -1,0 +1,24 @@
+[Unit]
+Description=Atjaunina visus SatYAML avotus, statusus un runtime
+Wants=network-online.target
+After=network-online.target
+ConditionPathIsDirectory=@STATION_DIR@/app/gr-satellites-source/.git
+ConditionPathIsDirectory=@STATION_DIR@/app/soniks-satyaml-source/.git
+ConditionPathIsDirectory=@STATION_DIR@/app/kensat-source/.git
+ConditionPathIsDirectory=@STATION_DIR@/app/sats-receiver-source/.git
+ConditionPathIsDirectory=@STATION_DIR@/app/launches-satyaml-source/.git
+ConditionFileIsExecutable=@STATION_DIR@/app/update-gr-satellites-yaml.sh
+ConditionFileIsExecutable=@STATION_DIR@/app/build-satyaml-runtime.py
+ConditionFileIsExecutable=@STATION_DIR@/app/check-satyaml-status.py
+
+[Service]
+Type=oneshot
+User=@STATION_USER@
+WorkingDirectory=@STATION_DIR@
+Environment=HOME=@STATION_HOME@
+Environment=GIT_TERMINAL_PROMPT=0
+ExecStart=@STATION_DIR@/app/update-gr-satellites-yaml.sh
+Nice=10
+IOSchedulingClass=idle
+UMask=0022
+TimeoutStartSec=10min

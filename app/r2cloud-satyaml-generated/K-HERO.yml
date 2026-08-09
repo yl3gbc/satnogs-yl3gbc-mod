@@ -1,0 +1,17 @@
+# Avots: R2cloud commit ba3b66c
+# R2cloud AX100 atbilst ASM+Golay režīmam
+# Telemetrija: csp
+name: "K-HERO"
+norad: 66660
+data:
+  &tlm Telemetry:
+    telemetry: csp
+transmitters:
+  4800 baud FSK AX100 downlink:
+    frequency: 437180000
+    modulation: FSK
+    baudrate: 4800
+    framing: AX100 ASM+Golay
+    deviation: 5000
+    data:
+    - *tlm

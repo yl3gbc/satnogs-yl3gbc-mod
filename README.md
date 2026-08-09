@@ -1,0 +1,583 @@
+[English](#english) | [Latviešu](#latviesu)
+
+<a id="english"></a>
+
+# YL3GBC SatNOGS Client Modification
+
+
+
+Private field-test modification maintained by **YL3GBC — Arnis Armans**.
+
+This repository is an add-on layer for a Docker-based SatNOGS Client station. It does not replace SatNOGS Network, SatNOGS Client, gr-satellites, SatDump, Hamlib, or the projects used as satellite-definition sources. Their original licences, authorship, and project rules remain in force.
+
+## What this modification adds
+
+- Airspy-compatible SatNOGS flowgraphs with unsupported hardware PPM calls disabled.
+- Post-observation SNR reporting with average, burst/P95, and peak/P99 values.
+- Optional IQ RAW recording on external storage and automatic cleanup after processing.
+- Meteor M2-3/M2-4 post-processing through SatDump when SatDump is installed.
+- SSTV, SSDV, and Geoscan image-processing integration.
+- Image archiving on external storage for later access over SFTP.
+- A merged SatYAML runtime assembled from several maintained sources.
+- Automatic exclusion of satellites confirmed as re-entered or dead.
+- Preservation of satellites that are alive but transmit only irregularly or currently have inactive transmitters.
+- Daily source/status/runtime updates through a systemd timer.
+
+The tested YL3GBC station uses an Airspy receiver. Other SDR hardware requires its own device, sample-rate, gain, flowgraph, and PPM settings.
+
+## Satellite-definition sources
+
+The runtime builder uses local clones of these upstream repositories:
+
+- [gr-satellites](https://github.com/daniestevez/gr-satellites.git), branch `main`
+- [SONIKS SatYAML](https://gitlab.com/space-education-development/soniks/soniks-satyaml.git), branch `main`
+- [sats-receiver](https://github.com/baskiton/sats-receiver.git), branch `main`
+- [Launches](https://github.com/janvgils/Launches.git), branch `main`
+- [KENSAT](https://github.com/kenchangh/kensat.git), branch `main`
+
+The repository also contains reviewed/generated R2cloud definitions. Source priority, duplicate NORAD handling, and the exclusion list are implemented by `app/build-satyaml-runtime.py`.
+
+## Before starting
+
+You need:
+
+- a Linux host supported by your chosen SatNOGS Client image;
+- Docker and Docker Compose;
+- a registered SatNOGS station, station ID, Network API token, and Artifacts API token;
+- an SDR supported by the selected flowgraphs;
+- enough local storage, preferably a dedicated external disk for IQ recording;
+- access to this private repository.
+
+Never commit `station.env`. Only `station.env.example` belongs in Git.
+
+## Installation A — new station
+
+### 1. Establish a working base station
+
+Install and verify a standard Docker-based SatNOGS station first. The base layout used by this project follows the Libre Space Community guide:
+
+<https://community.libre.space/t/tutorial-how-to-install-satnogs-groundstation-for-newbie-pro-for-static-and-rotator/14200>
+
+Confirm that Docker can see the SDR and that the station reaches SatNOGS Network before adding this modification.
+
+### 2. Clone the private modification repository
+
+```bash
+cd ~
+git clone https://github.com/yl3gbc/satnogs-yl3gbc-mod.git
+cd satnogs-yl3gbc-mod
+```
+
+GitHub access is required because the repository is private.
+
+### 3. Clone the dynamic SatYAML sources
+
+```bash
+git clone --depth 1 --branch main https://github.com/daniestevez/gr-satellites.git app/gr-satellites-source
+git clone --depth 1 --branch main https://gitlab.com/space-education-development/soniks/soniks-satyaml.git app/soniks-satyaml-source
+git clone --depth 1 --branch main https://github.com/baskiton/sats-receiver.git app/sats-receiver-source
+git clone --depth 1 --branch main https://github.com/janvgils/Launches.git app/launches-satyaml-source
+git clone --depth 1 --branch main https://github.com/kenchangh/kensat.git app/kensat-source
+```
+
+Geoscan image reconstruction additionally expects the SONIKS client scripts:
+
+```bash
+git clone --depth 1 --branch soniks https://gitlab.com/space-education-development/soniks/soniks-client-new.git app/soniks-client-new-source
+```
+
+### 4. Create the private station configuration
+
+```bash
+cp station.env.example station.env
+nano station.env
+```
+
+Replace every `<YOUR_...>` placeholder. At minimum, verify:
+
+- `SATNOGS_API_TOKEN`
+- `SATNOGS_ARTIFACTS_API_TOKEN`
+- `SATNOGS_STATION_ID`
+- `SATNOGS_STATION_LAT`
+- `SATNOGS_STATION_LON`
+- `SATNOGS_STATION_ELEV`
+- `SATNOGS_SOAPY_RX_DEVICE`
+- antenna, sample rate, gain mode, and receiver-specific settings
+
+For an Airspy, use the real device serial. Do not copy the YL3GBC serial or station credentials.
+
+### 5. Prepare IQ and image storage
+
+The supplied Compose configuration binds the host directory `/mnt/satnogs-iq` to `/satnogs-iq` in the container.
+
+```bash
+sudo mkdir -p /mnt/satnogs-iq
+sudo chmod 1777 /mnt/satnogs-iq
+```
+
+For Meteor/SSTV/SSDV work, mount a dedicated ext4 disk at `/mnt/satnogs-iq`, add it to `/etc/fstab` by its own UUID, and verify it before starting Docker:
+
+```bash
+findmnt /mnt/satnogs-iq
+df -hT /mnt/satnogs-iq
+```
+
+Do not copy another station's UUID. If no external disk is used, either disable IQ recording or carefully monitor the root filesystem. IQ files can be hundreds of megabytes per observation.
+
+### 6. Build and check the SatYAML runtime
+
+```bash
+chmod 755 app/*.py app/*.sh app/satnogs-post
+python3 app/check-satyaml-status.py --dry-run
+./app/build-satyaml-runtime.py
+```
+
+`--dry-run` creates a report without changing the exclusion list. Use `--apply` only after reviewing the report. The safe apply logic permanently excludes only confirmed re-entered/dead satellites; alive satellites with inactive or irregular transmitters are retained.
+
+Validate the result:
+
+```bash
+find app/satyaml-runtime -maxdepth 1 -type f -name '*.yml' | wc -l
+awk 'NR > 1 && NF {print $1}' app/satyaml-runtime/MANIFEST.tsv | sort | uniq -d
+```
+
+The duplicate command should print nothing.
+
+### 7. Install SatDump if Meteor processing is required
+
+`app/meteor.sh` expects a working SatDump executable at `/app/satdump/satdump` inside the container. The host-side `app/satdump` directory therefore needs the locally built SatDump program and its required resources.
+
+SatDump is not bundled in this repository. Build/install it according to the upstream SatDump project and verify the binary before enabling Meteor IQ processing. Without SatDump, set `ENABLE_IQ_DUMP=false` unless another installed decoder consumes the RAW files.
+
+### 8. Validate and start Docker
+
+```bash
+sudo docker-compose config --quiet
+sudo docker-compose up -d
+sudo docker-compose ps
+sudo docker-compose logs -f
+```
+
+Expected startup messages include a valid SatNOGS configuration and received observation jobs. Stop log following with `Ctrl+C`; this does not stop the containers.
+
+### 9. Install the daily update timer
+
+The repository contains portable templates under `systemd/`. Replace their placeholders with the real user, home directory, station directory, update time, and timezone; install the generated service and timer in `/etc/systemd/system`.
+
+After installing them:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now gr-satellites-yaml-update.timer
+systemctl list-timers gr-satellites-yaml-update.timer --no-pager
+```
+
+The YL3GBC station runs the update daily at 03:15 Europe/Riga. Other stations should select their own local time and timezone.
+
+## Installation B — existing working station
+
+Do not overwrite a working station blindly.
+
+### 1. Wait for the current observation to finish
+
+```bash
+sudo docker-compose exec -T satnogs_client pgrep -af '^/usr/bin/python3 /usr/bin/satnogs_' || true
+```
+
+Proceed when no active observation flowgraph is shown.
+
+### 2. Preserve the current configuration outside the active directory
+
+Preserve at least:
+
+- `station.env`
+- `docker-compose.yml`
+- any existing Compose override
+- rotator configuration
+- custom pre/post-observation scripts
+- external-disk mount information
+
+Never replace `station.env` with `station.env.example`. The example is only a field reference.
+
+### 3. Clone this repository beside the live station
+
+```bash
+cd ..
+git clone https://github.com/yl3gbc/satnogs-yl3gbc-mod.git satnogs-yl3gbc-mod-review
+```
+
+Compare before copying:
+
+```bash
+diff -u LIVE_STATION/docker-compose.yml satnogs-yl3gbc-mod-review/docker-compose.yml || true
+diff -u LIVE_STATION/station.env satnogs-yl3gbc-mod-review/station.env.example || true
+```
+
+Replace `LIVE_STATION` with the real path. The second diff is for field review only; never publish its output because it can contain tokens.
+
+### 4. Merge the modification
+
+- Preserve station ID, tokens, coordinates, rotator, serial devices, ports, and SDR settings.
+- Copy/merge the `app` additions.
+- Use the Airspy override only for a compatible Airspy setup.
+- Add the runtime SatYAML bind mount and required post-observation command.
+- Add the external IQ mount only after its host path is available and writable.
+- Do not copy YL3GBC-specific serial numbers, paths, UUIDs, or credentials.
+
+Clone the five source repositories into the live station's `app` directory, build the runtime, and run the status checker as described in Installation A.
+
+### 5. Validate before recreating the client
+
+```bash
+sudo docker-compose config --quiet
+sudo docker-compose down
+sudo docker-compose up -d
+sudo docker-compose ps
+sudo docker-compose logs -f
+```
+
+If validation fails, restore the preserved Compose and environment files before restarting the original station.
+
+## Operations and checks
+
+Container status:
+
+```bash
+sudo docker-compose ps
+```
+
+Recent logs:
+
+```bash
+sudo docker-compose logs --tail=200 satnogs_client
+```
+
+External storage:
+
+```bash
+findmnt /mnt/satnogs-iq
+df -hT /mnt/satnogs-iq
+```
+
+Archived images are stored under `/mnt/satnogs-iq/images` on the host and can be accessed over SFTP when filesystem permissions allow it.
+
+Manual source/runtime update:
+
+```bash
+./app/update-gr-satellites-yaml.sh
+```
+
+Do not interrupt observations to perform routine updates. Newly generated YAML files are intended for subsequent observations.
+
+## IQ lifecycle
+
+When IQ recording is enabled, SatNOGS writes observation-specific RAW files under `/satnogs-iq`. Meteor, SSTV, or SSDV processing must finish before cleanup. The post-observation sequence waits for the required processing and then removes observation RAW files to prevent storage exhaustion.
+
+If the external disk is missing or not writable, IQ recording can fail with `Permission denied` or fill container `/tmp`. Always verify the mount and a container write test after reboot.
+
+## Security and privacy
+
+- Keep the GitHub repository private until third-party licensing and redistribution requirements have been reviewed.
+- Never commit `station.env`, credentials, decoded private payloads, IQ recordings, audio, waterfalls, logs, or image archives.
+- Review `git status` and scan for secrets before every push.
+- Upstream projects retain their own copyright and licences.
+
+## Attribution
+
+YL3GBC modification, integration, field testing, and documentation:
+
+**Arnis Armans — YL3GBC, Latvia**
+
+This is an independently modified station configuration and is not an official SatNOGS release.
+
+---
+
+<a id="latviesu"></a>
+
+# YL3GBC SatNOGS klienta modifikācija
+
+
+
+Privāta lauka izmēģinājumu modifikācija, kuru uztur **YL3GBC — Arnis Armans**.
+
+Šis repozitorijs ir papildinājumu slānis Docker vidē strādājošai SatNOGS Client stacijai. Tas neaizstāj SatNOGS Network, SatNOGS Client, gr-satellites, SatDump, Hamlib vai projektus, kas izmantoti satelītu aprakstu iegūšanai. To sākotnējās licences, autorība un projektu noteikumi paliek spēkā.
+
+## Ko pievieno šī modifikācija
+
+- Ar Airspy saderīgus SatNOGS flowgraph failus, kuros atspējoti aparatūras neatbalstītie PPM izsaukumi.
+- SNR aprēķinu pēc novērojuma ar vidējo, burst/P95 un peak/P99 vērtību.
+- Izvēles IQ RAW ierakstīšanu ārējā datu nesējā un automātisku dzēšanu pēc apstrādes.
+- Meteor M2-3/M2-4 pēcapstrādi ar SatDump, ja SatDump ir uzinstalēts.
+- SSTV, SSDV un Geoscan attēlu apstrādes pieslēgumu.
+- Attēlu arhivēšanu ārējā diskā un piekļuvi tiem ar SFTP.
+- Apvienotu SatYAML runtime no vairākiem uzturētiem avotiem.
+- Apstiprināti sadegušu vai mirušu satelītu automātisku izslēgšanu.
+- Dzīvu, bet neregulāri raidošu vai pašlaik neaktīvu raidītāju satelītu saglabāšanu.
+- Ikdienas avotu, statusu un runtime automātisku atjaunināšanu ar systemd taimeri.
+
+YL3GBC stacijā pārbaudīts Airspy uztvērējs. Citam SDR jānorāda sava ierīce, paraugu ņemšanas ātrums, pastiprinājums, flowgraph un PPM iestatījumi.
+
+## Satelītu aprakstu avoti
+
+Runtime būvētājs izmanto šo repozitoriju lokālās kopijas:
+
+- [gr-satellites](https://github.com/daniestevez/gr-satellites.git), zars `main`
+- [SONIKS SatYAML](https://gitlab.com/space-education-development/soniks/soniks-satyaml.git), zars `main`
+- [sats-receiver](https://github.com/baskiton/sats-receiver.git), zars `main`
+- [Launches](https://github.com/janvgils/Launches.git), zars `main`
+- [KENSAT](https://github.com/kenchangh/kensat.git), zars `main`
+
+Repozitorijā ir arī pārbaudīti/ģenerēti R2cloud apraksti. Avotu prioritāti, dublēto NORAD izvēli un aizliegumu sarakstu apstrādā `app/build-satyaml-runtime.py`.
+
+## Pirms darba sākšanas
+
+Nepieciešams:
+
+- Linux dators, kuru atbalsta izvēlētais SatNOGS Client konteiners;
+- Docker un Docker Compose;
+- SatNOGS reģistrēta stacija, stacijas ID, Network API tokens un Artifacts API tokens;
+- izvēlēto flowgraph atbalstīts SDR;
+- pietiekama diska vieta, vēlams atsevišķs ārējais disks IQ datiem;
+- piekļuve šim privātajam repozitorijam.
+
+`station.env` nedrīkst ievietot Git. Git repozitorijā drīkst būt tikai `station.env.example`.
+
+## Instalācija A — pilnīgi jauna stacija
+
+### 1. Izveido strādājošu pamata staciju
+
+Vispirms uzliec un pārbaudi parastu Docker SatNOGS staciju. Šī projekta pamata izkārtojums balstās uz Libre Space Community pamācību:
+
+<https://community.libre.space/t/tutorial-how-to-install-satnogs-groundstation-for-newbie-pro-for-static-and-rotator/14200>
+
+Pirms modifikācijas pārliecinies, ka Docker redz SDR un stacija pieslēdzas SatNOGS Network.
+
+### 2. Klonē privāto modifikācijas repozitoriju
+
+```bash
+cd ~
+git clone https://github.com/yl3gbc/satnogs-yl3gbc-mod.git
+cd satnogs-yl3gbc-mod
+```
+
+Tā kā repozitorijs ir privāts, nepieciešama GitHub piekļuve.
+
+### 3. Klonē dinamiskos SatYAML avotus
+
+```bash
+git clone --depth 1 --branch main https://github.com/daniestevez/gr-satellites.git app/gr-satellites-source
+git clone --depth 1 --branch main https://gitlab.com/space-education-development/soniks/soniks-satyaml.git app/soniks-satyaml-source
+git clone --depth 1 --branch main https://github.com/baskiton/sats-receiver.git app/sats-receiver-source
+git clone --depth 1 --branch main https://github.com/janvgils/Launches.git app/launches-satyaml-source
+git clone --depth 1 --branch main https://github.com/kenchangh/kensat.git app/kensat-source
+```
+
+Geoscan attēlu salikšanai papildus nepieciešami SONIKS klienta skripti:
+
+```bash
+git clone --depth 1 --branch soniks https://gitlab.com/space-education-development/soniks/soniks-client-new.git app/soniks-client-new-source
+```
+
+### 4. Izveido privāto stacijas konfigurāciju
+
+```bash
+cp station.env.example station.env
+nano station.env
+```
+
+Aizstāj visas `<YOUR_...>` vērtības. Obligāti pārbaudi:
+
+- `SATNOGS_API_TOKEN`
+- `SATNOGS_ARTIFACTS_API_TOKEN`
+- `SATNOGS_STATION_ID`
+- `SATNOGS_STATION_LAT`
+- `SATNOGS_STATION_LON`
+- `SATNOGS_STATION_ELEV`
+- `SATNOGS_SOAPY_RX_DEVICE`
+- antenu, sample rate, gain mode un uztvērējam atbilstošos iestatījumus
+
+Airspy gadījumā norādi savas ierīces sērijas numuru. Nekopē YL3GBC sērijas numuru vai stacijas piekļuves datus.
+
+### 5. Sagatavo IQ un attēlu disku
+
+Dotais Compose piesaista resursdatora `/mnt/satnogs-iq` direktoriju konteinera `/satnogs-iq` direktorijai.
+
+```bash
+sudo mkdir -p /mnt/satnogs-iq
+sudo chmod 1777 /mnt/satnogs-iq
+```
+
+Meteor/SSTV/SSDV darbam ieteicams `/mnt/satnogs-iq` piemontēt atsevišķu ext4 disku, ierakstīt tā paša UUID failā `/etc/fstab` un pirms Docker starta pārbaudīt:
+
+```bash
+findmnt /mnt/satnogs-iq
+df -hT /mnt/satnogs-iq
+```
+
+Nekopē citas stacijas UUID. Ja ārējā diska nav, atspējo IQ ierakstīšanu vai rūpīgi kontrolē saknes failu sistēmu. Viena novērojuma IQ fails var aizņemt vairākus simtus megabaitu.
+
+### 6. Uzbūvē un pārbaudi SatYAML runtime
+
+```bash
+chmod 755 app/*.py app/*.sh app/satnogs-post
+python3 app/check-satyaml-status.py --dry-run
+./app/build-satyaml-runtime.py
+```
+
+`--dry-run` izveido atskaiti, nemainot aizliegumu sarakstu. `--apply` izmanto tikai pēc atskaites pārbaudes. Drošā apply loģika pastāvīgi izslēdz tikai apstiprināti sadegušus/mirušus satelītus; dzīvi satelīti ar inactive vai neregulāriem raidītājiem tiek saglabāti.
+
+Pārbaudi rezultātu:
+
+```bash
+find app/satyaml-runtime -maxdepth 1 -type f -name '*.yml' | wc -l
+awk 'NR > 1 && NF {print $1}' app/satyaml-runtime/MANIFEST.tsv | sort | uniq -d
+```
+
+Dublēto NORAD komandai nekas nav jāizvada.
+
+### 7. Ja vajadzīga Meteor apstrāde, uzliec SatDump
+
+`app/meteor.sh` konteinerā sagaida SatDump izpildāmo failu `/app/satdump/satdump`. Tāpēc resursdatora `app/satdump` direktorijā jāatrodas lokāli uzbūvētai SatDump programmai un tai vajadzīgajiem resursiem.
+
+SatDump šajā repozitorijā nav iekļauts. Uzbūvē/uzliec to pēc SatDump projekta instrukcijas un pirms Meteor IQ apstrādes pārbaudi izpildāmo failu. Ja SatDump nav uzlikts un RAW neizmanto cits dekoders, iestati `ENABLE_IQ_DUMP=false`.
+
+### 8. Pārbaudi un palaid Docker
+
+```bash
+sudo docker-compose config --quiet
+sudo docker-compose up -d
+sudo docker-compose ps
+sudo docker-compose logs -f
+```
+
+Pareiza starta žurnālā būs redzama derīga SatNOGS konfigurācija un saņemtie novērojumu darbi. `Ctrl+C` pārtrauc tikai žurnāla skatīšanos, nevis konteinerus.
+
+### 9. Uzliec ikdienas atjaunināšanas taimeri
+
+Repozitorija `systemd/` direktorijā ir pārnesamas veidnes. Aizstāj tajās lietotāju, mājas direktoriju, stacijas direktoriju, atjaunināšanas laiku un laika joslu, pēc tam izveidoto servisu un taimeri ievieto `/etc/systemd/system`.
+
+Pēc failu uzlikšanas:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now gr-satellites-yaml-update.timer
+systemctl list-timers gr-satellites-yaml-update.timer --no-pager
+```
+
+YL3GBC stacijā atjaunināšana notiek katru dienu plkst. 03:15 `Europe/Riga`. Citai stacijai jāizvēlas savs vietējais laiks un laika josla.
+
+## Instalācija B — jau strādājoša stacija
+
+Strādājošas stacijas failus nedrīkst pārrakstīt bez salīdzināšanas.
+
+### 1. Sagaidi pašreizējā novērojuma beigas
+
+```bash
+sudo docker-compose exec -T satnogs_client pgrep -af '^/usr/bin/python3 /usr/bin/satnogs_' || true
+```
+
+Turpini, kad aktīvs novērojuma flowgraph vairs netiek parādīts.
+
+### 2. Saglabā pašreizējo konfigurāciju ārpus aktīvās direktorijas
+
+Saglabā vismaz:
+
+- `station.env`
+- `docker-compose.yml`
+- esošo Compose override failu
+- rotatora konfigurāciju
+- pielāgotos pre/post-observation skriptus
+- ārējā diska montēšanas informāciju
+
+Nekad neaizstāj `station.env` ar `station.env.example`. Piemērs paredzēts tikai lauku salīdzināšanai.
+
+### 3. Klonē repozitoriju blakus dzīvajai stacijai
+
+```bash
+cd ..
+git clone https://github.com/yl3gbc/satnogs-yl3gbc-mod.git satnogs-yl3gbc-mod-review
+```
+
+Pirms kopēšanas salīdzini:
+
+```bash
+diff -u LIVE_STATION/docker-compose.yml satnogs-yl3gbc-mod-review/docker-compose.yml || true
+diff -u LIVE_STATION/station.env satnogs-yl3gbc-mod-review/station.env.example || true
+```
+
+`LIVE_STATION` aizstāj ar īsto ceļu. Otrā komanda paredzēta tikai lokālai lauku pārbaudei; tās izvadi nedrīkst publicēt, jo tajā var būt tokeni.
+
+### 4. Apvieno modifikāciju
+
+- Saglabā savas stacijas ID, tokenus, koordinātas, rotatoru, seriālās ierīces, portus un SDR iestatījumus.
+- Iekopē/apvieno `app` papildinājumus.
+- Airspy override lieto tikai ar saderīgu Airspy konfigurāciju.
+- Pievieno SatYAML runtime bind mount un vajadzīgo post-observation komandu.
+- Ārējā IQ diska piesaisti pievieno tikai pēc tam, kad resursdatora ceļš ir piemontēts un rakstāms.
+- Nekopē YL3GBC sērijas numurus, ceļus, UUID vai piekļuves datus.
+
+Dzīvās stacijas `app` direktorijā noklonē piecus avotu repozitorijus, uzbūvē runtime un izpildi statusa pārbaudi, kā aprakstīts Instalācijā A.
+
+### 5. Pārbaudi pirms klienta pārizveidošanas
+
+```bash
+sudo docker-compose config --quiet
+sudo docker-compose down
+sudo docker-compose up -d
+sudo docker-compose ps
+sudo docker-compose logs -f
+```
+
+Ja pārbaude neizdodas, pirms sākotnējās stacijas palaišanas atjauno saglabātos Compose un vides failus.
+
+## Darbība un pārbaudes
+
+Konteineru statuss:
+
+```bash
+sudo docker-compose ps
+```
+
+Jaunākie žurnāla ieraksti:
+
+```bash
+sudo docker-compose logs --tail=200 satnogs_client
+```
+
+Ārējais disks:
+
+```bash
+findmnt /mnt/satnogs-iq
+df -hT /mnt/satnogs-iq
+```
+
+Arhivētie attēli atrodas resursdatora `/mnt/satnogs-iq/images` direktorijā. Ja failu sistēmas tiesības to atļauj, tiem var piekļūt ar SFTP.
+
+Manuāla avotu un runtime atjaunināšana:
+
+```bash
+./app/update-gr-satellites-yaml.sh
+```
+
+Ikdienas atjaunināšanas dēļ nepārtrauc aktīvu novērojumu. Jaunie YAML paredzēti nākamajiem novērojumiem.
+
+## IQ failu dzīves cikls
+
+Kad IQ ierakstīšana ir ieslēgta, SatNOGS katram novērojumam ieraksta RAW failu `/satnogs-iq`. Meteor, SSTV vai SSDV apstrādei jāpabeidzas pirms tīrīšanas. Post-observation secība sagaida vajadzīgās apstrādes beigas un tikai pēc tam dzēš novērojuma RAW failus, lai disks netiktu pārpildīts.
+
+Ja ārējais disks nav piemontēts vai nav rakstāms, IQ ierakstīšana var beigties ar `Permission denied` vai piepildīt konteinera `/tmp`. Pēc katras pārstartēšanas pārbaudi montējumu un rakstīšanu no konteinera.
+
+## Drošība un privātums
+
+- GitHub repozitoriju saglabā privātu, kamēr nav pārbaudītas visu trešo pušu licenču un izplatīšanas prasības.
+- Neievieto Git `station.env`, tokenus, privātus dekodētos datus, IQ ierakstus, audio, waterfall failus, žurnālus vai attēlu arhīvus.
+- Pirms katras publicēšanas pārbaudi `git status` un meklē iespējamos slepenos datus.
+- Sākotnējo projektu autorība un licences paliek to īpašniekiem.
+
+## Autorība
+
+YL3GBC modifikācija, integrācija, lauka izmēģinājumi un dokumentācija:
+
+**Arnis Armans — YL3GBC, Latvija**
+
+Šī ir neatkarīgi modificēta stacijas konfigurācija, nevis oficiāls SatNOGS laidiens.

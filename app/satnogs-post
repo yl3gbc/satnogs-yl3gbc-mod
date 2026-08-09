@@ -1,0 +1,39 @@
+#!/bin/bash
+/app/satnogs-snr.py "$1" "$5" || true
+/app/geoscan-images.sh "$@" || true
+
+USB_STATUS=0
+METEOR_STATUS=0
+RENAME_STATUS=0
+
+/app/usb2ogg/usb2ogg.sh stop "$@" || USB_STATUS=$?
+
+/app/sstv2satno/sstv.sh stop "$@" &
+SSTV_PID=$!
+
+/app/meteor.sh stop "$@" || METEOR_STATUS=$?
+
+if (( METEOR_STATUS == 0 )); then
+    /app/rename.sh stop "$@" || RENAME_STATUS=$?
+else
+    echo "METEOR ERROR: apstrāde beidzās ar kodu $METEOR_STATUS"
+fi
+
+wait "$SSTV_PID" || true
+/app/image-archive.sh "$@" || true
+/app/iq-cleanup.sh "$@" || true
+
+if (( USB_STATUS != 0 )); then
+    echo "USB2OGG ERROR: apstrāde beidzās ar kodu $USB_STATUS"
+    exit "$USB_STATUS"
+fi
+
+if (( METEOR_STATUS != 0 )); then
+    exit "$METEOR_STATUS"
+fi
+
+if (( RENAME_STATUS != 0 )); then
+    exit "$RENAME_STATUS"
+fi
+
+exit 0

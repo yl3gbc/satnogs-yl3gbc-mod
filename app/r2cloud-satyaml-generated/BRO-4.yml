@@ -1,0 +1,17 @@
+# Avots: R2cloud commit ba3b66c
+# R2cloud AX100 atbilst ASM+Golay režīmam
+# Telemetrija: unknown
+name: "BRO-4"
+norad: 49066
+data:
+  &tlm Telemetry:
+    unknown
+transmitters:
+  9600 baud FSK AX100 downlink:
+    frequency: 401735000
+    modulation: FSK
+    baudrate: 9600
+    framing: AX100 ASM+Golay
+    deviation: 5000
+    data:
+    - *tlm

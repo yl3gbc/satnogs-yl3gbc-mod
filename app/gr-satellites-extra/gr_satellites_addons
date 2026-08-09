@@ -1,0 +1,48 @@
+#!/usr/bin/env python3
+
+import importlib.util
+import runpy
+import sys
+from pathlib import Path
+
+import satellites.telemetry as telemetry
+from satellites.core.gr_satellites_flowgraph import gr_satellites_flowgraph
+
+from peaksat_deframer import peaksat_deframer
+
+
+EXTRA_DIR = Path(__file__).resolve().parent
+
+
+def install_koyo():
+    if hasattr(telemetry, "koyo"):
+        return
+
+    module_name = "satellites.telemetry.koyo"
+    module_path = EXTRA_DIR / "koyo.py"
+
+    specification = importlib.util.spec_from_file_location(
+        module_name,
+        module_path,
+    )
+
+    if specification is None or specification.loader is None:
+        raise RuntimeError(f"Nevar ielādēt KOYO moduli: {module_path}")
+
+    module = importlib.util.module_from_spec(specification)
+    sys.modules[module_name] = module
+    specification.loader.exec_module(module)
+
+    telemetry.koyo = module.koyo
+
+
+install_koyo()
+
+gr_satellites_flowgraph._deframer_hooks[
+    "IEEE 802.15.4"
+] = peaksat_deframer
+
+runpy.run_path(
+    "/usr/bin/gr_satellites",
+    run_name="__main__",
+)

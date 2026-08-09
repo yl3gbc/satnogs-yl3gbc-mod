@@ -1,0 +1,17 @@
+# Avots: R2cloud commit ba3b66c
+# R2cloud AX100 atbilst ASM+Golay režīmam
+# Telemetrija: csp
+name: "Changshagaoxin"
+norad: 43665
+data:
+  &tlm Telemetry:
+    telemetry: csp
+transmitters:
+  4800 baud FSK AX100 downlink:
+    frequency: 401606000
+    modulation: FSK
+    baudrate: 4800
+    framing: AX100 ASM+Golay
+    deviation: 5000
+    data:
+    - *tlm

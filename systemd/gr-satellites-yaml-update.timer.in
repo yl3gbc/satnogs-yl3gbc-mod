@@ -1,0 +1,11 @@
+[Unit]
+Description=Ikdienas gr-satellites YAML atjaunināšana
+
+[Timer]
+OnCalendar=*-*-* @UPDATE_TIME@ @TIMEZONE@
+Persistent=true
+AccuracySec=1min
+Unit=gr-satellites-yaml-update.service
+
+[Install]
+WantedBy=timers.target
