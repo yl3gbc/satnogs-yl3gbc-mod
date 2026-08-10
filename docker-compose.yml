@@ -23,6 +23,7 @@ services:
     environment:
       SATNOGS_RIG_IP: 'rigctld'
       SATNOGS_RIG_PORT: '4532'
+      SATNOGS_SIGNAL_LOG_PATH: '/satnogs-logs'
     command: 'satnogs-client'
     device_cgroup_rules:
       - 'c 189:* rwm'
@@ -35,8 +36,14 @@ services:
         source: '/mnt/satnogs-iq'
         target: '/satnogs-iq'
       - type: 'bind'
+        source: './logs'
+        target: '/satnogs-logs'
+      - type: 'bind'
         source: './app'
         target: '/app'
+      - type: 'bind'
+        source: './app'
+        target: '/home/yl3gbc1/station2729/app'
       - type: 'bind'
         source: './app/satyaml-runtime'
         target: '/usr/lib/python3/dist-packages/satellites/satyaml'

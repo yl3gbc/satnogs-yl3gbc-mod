@@ -1,0 +1,16 @@
+name: ION-SCV-GALACTIC
+norad: 98508
+data:
+  &tlm unknown Telemetry:
+    unknown
+  &csp csp Telemetry:
+    telemetry: csp
+transmitters:
+  1k2 FSK ASM GOLAY downlink:
+    frequency: 437.5150e+6
+    modulation: FSK
+    baudrate: 1200
+    deviation: 600
+    framing: AX100 ASM+Golay
+    data:
+    - *tlm

@@ -12,7 +12,7 @@ from pathlib import Path
 from urllib.parse import urljoin
 from urllib.request import Request, urlopen
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path("/home/yl3gbc1/station2729/app")
 
 SOURCE_DIRECTORIES = {
     "SONIKS": ROOT / "soniks-satyaml-source/satyaml",

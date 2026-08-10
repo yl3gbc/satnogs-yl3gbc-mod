@@ -1,0 +1,20 @@
+name: DRISHTI
+norad: 69010
+data:
+  &tlm Telemetry:
+    telemetry: ax25
+transmitters:
+  9k6 GMSK AX100 downlink:
+    frequency: 400.2000e+6
+    modulation: FSK
+    baudrate: 9600
+    framing: AX100 ASM+Golay
+    data:
+    - *tlm
+  9k6 GMSK downlink:
+    frequency: 400.2000e+6
+    modulation: FSK
+    baudrate: 9600
+    framing: AX.25 G3RUH
+    data:
+    - *tlm

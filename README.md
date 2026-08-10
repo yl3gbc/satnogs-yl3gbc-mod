@@ -14,6 +14,7 @@ This repository is an add-on layer for a Docker-based SatNOGS Client station. It
 
 - Airspy-compatible SatNOGS flowgraphs with unsupported hardware PPM calls disabled.
 - Post-observation SNR reporting with average, burst/P95, and peak/P99 values.
+- One UTC signal log file per day with observation and SNR data.
 - Optional IQ RAW recording on external storage and automatic cleanup after processing.
 - Meteor M2-3/M2-4 post-processing through SatDump when SatDump is installed.
 - SSTV, SSDV, and Geoscan image-processing integration.
@@ -22,6 +23,7 @@ This repository is an add-on layer for a Docker-based SatNOGS Client station. It
 - Automatic exclusion of satellites confirmed as re-entered or dead.
 - Preservation of satellites that are alive but transmit only irregularly or currently have inactive transmitters.
 - Daily source/status/runtime updates through a systemd timer.
+- Reviewed SatYAML descriptions received from private contributors or non-public technical archives.
 
 The tested YL3GBC station uses an Airspy receiver. Other SDR hardware requires its own device, sample-rate, gain, flowgraph, and PPM settings.
 
@@ -36,6 +38,12 @@ The runtime builder uses local clones of these upstream repositories:
 - [KENSAT](https://github.com/kenchangh/kensat.git), branch `main`
 
 The repository also contains reviewed/generated R2cloud definitions. Source priority, duplicate NORAD handling, and the exclusion list are implemented by `app/build-satyaml-runtime.py`.
+
+### Additional reviewed SatYAML descriptions
+
+The repository includes selected descriptions received from private contributors or non-public technical archives. The original private archives are not published. Before activation, every entry must be checked for satellite status, the correct NORAD ID, radio parameters, and decoder initialization.
+
+Currently included: BRO-19, BUSANSAT, Connecta-T2.1, Connecta-T3.1, Connecta-T3.2, DRISHTI, ION-SCV-005, ION-SCV-009, ION-SCV-GALACTIC, ION-SCV-STELLAR, OrigamiSat-2, QUBE2, and UNKNOWN-1.
 
 ## Before starting
 
@@ -269,6 +277,10 @@ Manual source/runtime update:
 
 Do not interrupt observations to perform routine updates. Newly generated YAML files are intended for subsequent observations.
 
+## Daily signal logs
+
+After every observation, the station writes UTC time, observation ID, NORAD ID, satellite name, baud rate, signal, noise, and average/P95/P99 SNR values to `logs/signal-YYYY-MM-DD.txt`. A new file is created for each UTC day. The `logs/` directory is excluded from Git and its contents must not be published.
+
 ## IQ lifecycle
 
 When IQ recording is enabled, SatNOGS writes observation-specific RAW files under `/satnogs-iq`. Meteor, SSTV, or SSDV processing must finish before cleanup. The post-observation sequence waits for the required processing and then removes observation RAW files to prevent storage exhaustion.
@@ -306,6 +318,7 @@ Privāta lauka izmēģinājumu modifikācija, kuru uztur **YL3GBC — Arnis Arma
 
 - Ar Airspy saderīgus SatNOGS flowgraph failus, kuros atspējoti aparatūras neatbalstītie PPM izsaukumi.
 - SNR aprēķinu pēc novērojuma ar vidējo, burst/P95 un peak/P99 vērtību.
+- Vienu UTC signāla žurnāla failu katrai dienai ar novērojuma un SNR datiem.
 - Izvēles IQ RAW ierakstīšanu ārējā datu nesējā un automātisku dzēšanu pēc apstrādes.
 - Meteor M2-3/M2-4 pēcapstrādi ar SatDump, ja SatDump ir uzinstalēts.
 - SSTV, SSDV un Geoscan attēlu apstrādes pieslēgumu.
@@ -314,6 +327,7 @@ Privāta lauka izmēģinājumu modifikācija, kuru uztur **YL3GBC — Arnis Arma
 - Apstiprināti sadegušu vai mirušu satelītu automātisku izslēgšanu.
 - Dzīvu, bet neregulāri raidošu vai pašlaik neaktīvu raidītāju satelītu saglabāšanu.
 - Ikdienas avotu, statusu un runtime automātisku atjaunināšanu ar systemd taimeri.
+- Pārbaudītus SatYAML aprakstus no privātiem iesniedzējiem vai nepubliskiem tehniskiem arhīviem.
 
 YL3GBC stacijā pārbaudīts Airspy uztvērējs. Citam SDR jānorāda sava ierīce, paraugu ņemšanas ātrums, pastiprinājums, flowgraph un PPM iestatījumi.
 
@@ -328,6 +342,12 @@ Runtime būvētājs izmanto šo repozitoriju lokālās kopijas:
 - [KENSAT](https://github.com/kenchangh/kensat.git), zars `main`
 
 Repozitorijā ir arī pārbaudīti/ģenerēti R2cloud apraksti. Avotu prioritāti, dublēto NORAD izvēli un aizliegumu sarakstu apstrādā `app/build-satyaml-runtime.py`.
+
+### Papildu pārbaudītie SatYAML apraksti
+
+Repozitorijā ir atlasīti apraksti, kas saņemti no privātiem iesniedzējiem vai nepubliskiem tehniskiem arhīviem. Sākotnējie privātie arhīvi netiek publicēti. Pirms aktivizēšanas katram ierakstam jāpārbauda satelīta statuss, pareizais NORAD ID, radio parametri un dekodera inicializācija.
+
+Pašlaik iekļauti: BRO-19, BUSANSAT, Connecta-T2.1, Connecta-T3.1, Connecta-T3.2, DRISHTI, ION-SCV-005, ION-SCV-009, ION-SCV-GALACTIC, ION-SCV-STELLAR, OrigamiSat-2, QUBE2 un UNKNOWN-1.
 
 ## Pirms darba sākšanas
 
@@ -561,6 +581,10 @@ Manuāla avotu un runtime atjaunināšana:
 
 Ikdienas atjaunināšanas dēļ nepārtrauc aktīvu novērojumu. Jaunie YAML paredzēti nākamajiem novērojumiem.
 
+## Ikdienas signāla žurnāli
+
+Pēc katra novērojuma stacija failā `logs/signal-YYYY-MM-DD.txt` ieraksta UTC laiku, novērojuma ID, NORAD ID, satelīta nosaukumu, pārraides ātrumu, signālu, troksni un vidējo/P95/P99 SNR. Katrai UTC dienai tiek izveidots jauns fails. Direktorija `logs/` ir izslēgta no Git, un tās saturs nav publicējams.
+
 ## IQ failu dzīves cikls
 
 Kad IQ ierakstīšana ir ieslēgta, SatNOGS katram novērojumam ieraksta RAW failu `/satnogs-iq`. Meteor, SSTV vai SSDV apstrādei jāpabeidzas pirms tīrīšanas. Post-observation secība sagaida vajadzīgās apstrādes beigas un tikai pēc tam dzēš novērojuma RAW failus, lai disks netiktu pārpildīts.
@@ -596,6 +620,7 @@ YL3GBC modifikācija, integrācija, lauka izmēģinājumi un dokumentācija:
 
 - Совместимые с Airspy flowgraph-файлы SatNOGS с отключёнными неподдерживаемыми аппаратными вызовами PPM.
 - Отчёт SNR после наблюдения со средним значением, burst/P95 и peak/P99.
+- Один UTC-файл журнала сигналов в день с данными наблюдения и SNR.
 - Необязательную запись IQ RAW на внешний накопитель и автоматическое удаление после обработки.
 - Последующую обработку Meteor M2-3/M2-4 через SatDump, если SatDump установлен.
 - Интеграцию обработки изображений SSTV, SSDV и Geoscan.
@@ -604,6 +629,7 @@ YL3GBC modifikācija, integrācija, lauka izmēģinājumi un dokumentācija:
 - Автоматическое исключение спутников, для которых подтверждён сход с орбиты или прекращение существования.
 - Сохранение спутников, которые остаются на орбите, но передают нерегулярно либо временно имеют неактивные передатчики.
 - Ежедневное обновление источников, статусов и рабочей базы через таймер systemd.
+- Проверенные описания SatYAML от частных участников или из непубличных технических архивов.
 
 Испытанная станция YL3GBC использует приёмник Airspy. Для другого SDR-оборудования требуются собственные настройки устройства, частоты дискретизации, усиления, flowgraph и PPM.
 
@@ -618,6 +644,12 @@ YL3GBC modifikācija, integrācija, lauka izmēģinājumi un dokumentācija:
 - [KENSAT](https://github.com/kenchangh/kensat.git), ветка `main`
 
 Репозиторий также содержит проверенные и сгенерированные описания R2cloud. Приоритет источников, обработка дублирующихся NORAD и список исключений реализованы в `app/build-satyaml-runtime.py`.
+
+### Дополнительные проверенные описания SatYAML
+
+В репозиторий включены отдельные описания, полученные от частных участников или из непубличных технических архивов. Исходные частные архивы не публикуются. Перед активацией каждой записи необходимо проверить состояние спутника, правильный NORAD ID, радиопараметры и запуск декодера.
+
+Сейчас включены: BRO-19, BUSANSAT, Connecta-T2.1, Connecta-T3.1, Connecta-T3.2, DRISHTI, ION-SCV-005, ION-SCV-009, ION-SCV-GALACTIC, ION-SCV-STELLAR, OrigamiSat-2, QUBE2 и UNKNOWN-1.
 
 ## Перед началом работы
 
@@ -850,6 +882,10 @@ df -hT /mnt/satnogs-iq
 ```
 
 Не прерывайте активные наблюдения ради обычного обновления. Новые YAML-файлы предназначены для последующих наблюдений.
+
+## Ежедневные журналы сигналов
+
+После каждого наблюдения станция записывает в `logs/signal-YYYY-MM-DD.txt` время UTC, ID наблюдения, NORAD ID, название спутника, скорость передачи, уровень сигнала, шум и средние/P95/P99 значения SNR. Для каждого дня UTC создаётся новый файл. Каталог `logs/` исключён из Git, и его содержимое нельзя публиковать.
 
 ## Жизненный цикл IQ-файлов
 

@@ -2,8 +2,7 @@
 
 set -Eeuo pipefail
 
-APP_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-BASE="$(dirname -- "$APP_DIR")"
+BASE="/home/yl3gbc1/station2729"
 OFFICIAL_REPO="$BASE/app/gr-satellites-source"
 SONIKS_REPO="$BASE/app/soniks-satyaml-source"
 SATS_RECEIVER_REPO="$BASE/app/sats-receiver-source"

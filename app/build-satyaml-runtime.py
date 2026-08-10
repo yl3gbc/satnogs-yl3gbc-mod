@@ -7,7 +7,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path("/home/yl3gbc1/station2729/app")
 OFFICIAL_REPO = ROOT / "gr-satellites-source"
 OFFICIAL = OFFICIAL_REPO / "python/satyaml"
 SONIKS_REPO = ROOT / "soniks-satyaml-source"

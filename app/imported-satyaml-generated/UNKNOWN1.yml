@@ -1,0 +1,17 @@
+name: UNKNOWN-1
+norad: 98337
+data:
+  &tlm unknown telemetry:
+    unknown
+  &csp CSP Telemetry:
+    telemetry: csp
+transmitters:
+  2k4 FSK downlink:
+    frequency: 401.500e+6
+    modulation: FSK
+    baudrate: 2400
+    deviation: 600
+    framing: Light-1
+    data:
+    - *tlm
+    - *csp
