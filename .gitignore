@@ -1,12 +1,46 @@
-# Python
+# Stacijas slepenā konfigurācija
+station.env
+.env
+.env.*
+!station.env.example
+
+# Python kešatmiņa
 __pycache__/
 *.py[cod]
+.pytest_cache/
+.mypy_cache/
 
-# Runtime
-*.log
+# Novērojumu un uztvērēja dati
+*.raw
+*.raw_*
+*.ogg
+*.wav
+*.kiss
+*.dat
+*.out
 *.pid
-logs/
-signal-*.txt
-*.tmp
-*.swp
+*.log
+
+# Attēli un ģenerētie dati
+images/
+data/
+offline-test/
+
+# Ārējo avotu repozitoriji
+app/*-source/
+
+# Instalējamās un ģenerētās direktorijas
+app/satdump/
+app/satyaml-runtime/
+app/multisource-report/
+
+# Rezerves kopijas
+*.backup
+*.backup-*
+*.bak
 *~
+.idea/
+
+# Local historical README archive; keep on server, do not publish
+/YL3GBC_README_FILES.tar.gz
+/YL3GBC_SatNOGS_Monitor.tar.gz
