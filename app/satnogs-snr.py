@@ -94,6 +94,23 @@ def sanitize_log_value(value):
     )
 
 
+def count_decoded_packets(observation_id):
+    kiss_path = Path(
+        f"/tmp/.satnogs/grsat_{observation_id}.kiss"
+    )
+
+    if not kiss_path.is_file():
+        return 0
+
+    decoded_packets = 0
+
+    for row in kiss_path.read_bytes().split(b"\xc0"):
+        if row and row[0] == 0:
+            decoded_packets += 1
+
+    return decoded_packets
+
+
 def write_daily_signal_log(
     observation_id,
     tle_value,
@@ -110,6 +127,9 @@ def write_daily_signal_log(
     timestamp = parse_observation_time(observation_time)
     norad, satellite = parse_tle_metadata(tle_value)
     satellite = sanitize_log_value(satellite)
+    decoded_packets = count_decoded_packets(
+        observation_id
+    )
 
     log_path = log_directory / (
         f"signal-{timestamp:%Y-%m-%d}.txt"
@@ -124,7 +144,8 @@ def write_daily_signal_log(
         f"noise={result['noise']:.1f} dB | "
         f"SNR_vid≈{result['snr_average']:.1f} dB | "
         f"SNR_burst(P95)≈{result['snr']:.1f} dB | "
-        f"SNR_peak(P99)≈{result['snr_peak']:.1f} dB"
+        f"SNR_peak(P99)≈{result['snr_peak']:.1f} dB | "
+        f"dekodetas_paketes={decoded_packets}"
     )
 
     log_directory.mkdir(parents=True, exist_ok=True)
