@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="lv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>YL3GBC SatNOGS Monitor</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="aurora aurora-a"></div>
+  <div class="aurora aurora-b"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true"><span></span></div>
+      <div>
+        <p class="eyebrow">YL3GBC / <span data-i18n="ground_station">ZEMES STACIJA</span></p>
+        <h1>SatNOGS Monitor</h1>
+      </div>
+    </div>
+
+    <nav class="layer-nav" aria-label="Monitora slāņi">
+      <button class="layer-button active" type="button" data-layer="monitor">MONITOR</button>
+      <button class="layer-button" type="button" data-layer="tracker">TRACKER</button>
+      <button class="layer-button" type="button" data-layer="archive">ARCHIVE</button>
+    </nav>
+
+    <div class="top-actions">
+      <div class="language-switcher" aria-label="Language">
+        <button class="lang-button" type="button" data-lang="lv" title="Latviešu">🇱🇻 <span>LV</span></button>
+        <button class="lang-button" type="button" data-lang="en" title="English">🇬🇧 <span>EN</span></button>
+        <button class="lang-button" type="button" data-lang="pl" title="Polski">🇵🇱 <span>PL</span></button>
+        <button class="lang-button" type="button" data-lang="ru" title="Русский">🇷🇺 <span>RU</span></button>
+      </div>
+      
+      <div class="datetime-cluster">
+        <div class="time-block">
+          <span data-i18n="utc_date">UTC DATUMS</span>
+          <strong id="utc-date">---- -- --</strong>
+
+          <span data-i18n="utc_time">UTC LAIKS</span>
+          <strong id="utc-clock">--:--:--</strong>
+        </div>
+
+        <div class="time-block local-time-block">
+          <span data-i18n="local_date">VIETĒJAIS DATUMS</span>
+          <strong id="local-date">---- -- --</strong>
+
+          <span data-i18n="local_time">VIETĒJAIS LAIKS</span>
+          <strong id="local-clock">--:--:--</strong>
+
+          <small id="local-zone">—</small>
+        </div>
+      </div>
+
+      <button class="icon-button" id="refresh-button" type="button" aria-label="Atjaunot datus" title="Atjaunot datus">↻</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="layer-monitor" class="app-layer active" data-layer-panel="monitor">
+      <section class="station-console panel">
+        <div>
+          <p class="section-kicker" data-i18n="station_selection">STACIJAS IZVĒLE</p>
+          <h2 data-i18n="station_title">Viena vieta savai un draugu stacijām</h2>
+          <p class="muted" data-i18n-html="station_description">Izvēlies jebkuras publiskas SatNOGS stacijas ID.</p>
+        </div>
+        <form id="station-form" class="station-form">
+          <label for="station-id" data-i18n="station_id">SatNOGS stacijas ID</label>
+          <div class="station-input-row">
+            <input id="station-id" name="station-id" inputmode="numeric" pattern="[0-9]+" autocomplete="off" value="2729" aria-describedby="station-help">
+            <button class="primary-button" type="submit" data-i18n="open_station">Atvērt staciju</button>
+          </div>
+          <span id="station-help" data-i18n="station_help">ID nav slepens. API tokens netiek izmantots.</span>
+        </form>
+        <div class="saved-stations" id="saved-stations" aria-label="Saglabātās stacijas"></div>
+      </section>
+
+      <section class="status-line" aria-live="polite">
+        <div class="status-pill"><i id="local-dot" class="off"></i><span id="local-status">Dienas lokālais žurnāls: ATSLĒGTS</span></div>
+        <div class="status-pill"><i id="network-dot"></i><span id="network-status">SatNOGS Network tiek pārbaudīts…</span></div>
+        <span class="last-update" id="last-update">—</span>
+      </section>
+
+      <section class="metric-grid">
+        <article class="metric-card accent-card">
+          <div class="metric-head"><span data-i18n="latest_satellite">PĒDĒJAIS SATELĪTS</span><b class="live-badge" data-i18n="latest">JAUNĀKAIS</b></div>
+          <strong class="metric-main satellite-name" id="latest-satellite">—</strong>
+          <p id="latest-meta">NORAD — · novērojums —</p>
+        </article>
+        <article class="metric-card">
+          <div class="metric-head"><span data-i18n="signal">SIGNĀLS</span><b>dB</b></div>
+          <strong class="metric-main" id="latest-signal">—</strong>
+          <p id="latest-noise">No SatNOGS artifacts — nākamajā solī</p>
+        </article>
+        <article class="metric-card">
+          <div class="metric-head"><span data-i18n="snr_burst">SNR BURST</span><b>P95</b></div>
+          <strong class="metric-main" id="latest-snr">—</strong>
+          <p id="latest-snr-range">No SatNOGS artifacts — nākamajā solī</p>
+        </article>
+        <article class="metric-card">
+          <div class="metric-head"><span data-i18n="decoded_packets">DEKODĒTĀS PAKETES</span><b>KISS</b></div>
+          <strong class="metric-main" id="latest-packets">—</strong>
+          <p id="packet-note">No SatNOGS artifacts — nākamajā solī</p>
+        </article>
+      </section>
+
+      <section class="dashboard-grid">
+        <article class="panel chart-panel">
+          <div class="panel-heading">
+            <div><p class="section-kicker" data-i18n="signal_history">SIGNĀLA VĒSTURE</p><h2 id="chart-title">SNR pēdējiem novērojumiem</h2></div>
+            <div class="chart-tabs" role="tablist" aria-label="Charts">
+              <button class="chart-tab active" type="button" data-chart="snr" data-i18n="chart_snr">SNR</button>
+              <button class="chart-tab" type="button" data-chart="rf" data-i18n="chart_rf">RF</button>
+              <button class="chart-tab" type="button" data-chart="packets" data-i18n="chart_packets">PAKETES</button>
+              <button class="chart-tab" type="button" data-chart="status" data-i18n="chart_status">STATUSS</button>
+              <button class="chart-tab" type="button" data-chart="elevation" data-i18n="chart_elevation">ELEVĀCIJA</button>
+            </div>
+          </div>
+          <div class="chart-wrap"><canvas id="snr-chart" role="img" aria-label="SNR vēstures grafiks"></canvas><div id="chart-empty" class="empty-state" data-i18n="artifacts_chart_next">SNR no SatNOGS artifacts pievienosim nākamajā solī.</div></div>
+        </article>
+
+        <article class="panel remote-card">
+          <div class="panel-heading">
+            <div><p class="section-kicker">SATNOGS NETWORK</p><h2 id="remote-name">Stacija 2729</h2></div>
+            <span class="remote-state" id="remote-state">GAIDA</span>
+          </div>
+          <dl class="station-facts">
+            <div><dt data-i18n="station_id_fact">Stacijas ID</dt><dd id="remote-id">2729</dd></div>
+            <div><dt data-i18n="owner">Īpašnieks</dt><dd id="remote-owner">—</dd></div>
+            <div><dt data-i18n="qth_locator">QTH lokators</dt><dd id="remote-locator">—</dd></div>
+            <div><dt data-i18n="client_version">Klienta versija</dt><dd id="remote-client">—</dd></div>
+            <div><dt data-i18n="recent_data_count">Pēdējo datu skaits</dt><dd id="remote-observation-count">—</dd></div>
+          </dl>
+          <a class="network-link" id="network-link" href="https://network.satnogs.org/stations/2729/" target="_blank" rel="noopener" data-i18n="open_network">Atvērt SatNOGS Network ↗</a>
+          <p class="remote-message" id="remote-message"></p>
+        </article>
+      </section>
+
+      <section class="system-grid">
+        <article class="compact-card">
+          <span data-i18n="satyaml">SatYAML apraksti</span><strong id="satyaml-count">—</strong><small data-i18n="active_runtime">aktīvajā runtime sarakstā</small>
+        </article>
+        <article class="compact-card">
+          <span data-i18n="memory">Operatīvā atmiņa</span><strong id="memory-percent">—</strong><div class="progress"><i id="memory-bar"></i></div>
+        </article>
+        <article class="compact-card">
+          <span data-i18n="station_disk">Stacijas disks</span><strong id="disk-percent">—</strong><div class="progress"><i id="disk-bar"></i></div>
+        </article>
+        <article class="compact-card">
+          <span data-i18n="image_archive">Attēlu arhīvs</span><strong id="image-count">Nav pieslēgts</strong><small id="image-note">Direktorija nav atrasta</small>
+        </article>
+      </section>
+
+      <section class="panel table-panel">
+        <div class="panel-heading">
+          <div><p class="section-kicker" data-i18n="selected_station">IZVĒLĒTĀ STACIJA</p><h2 data-i18n="completed_observations">Pēdējie pabeigtie novērojumi</h2></div>
+          <label class="search-box"><span data-i18n="search">Meklēt</span> <input id="local-filter" type="search" placeholder="Satelīts, NORAD vai ID" data-i18n-placeholder="search_placeholder"></label>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th data-i18n="utc_time_col">UTC laiks</th><th data-i18n="satellite">Satelīts</th><th data-i18n="norad">NORAD</th><th data-i18n="observation_col">Novērojums</th><th data-i18n="signal">Signāls</th><th data-i18n="noise">Troksnis</th><th>SNR P95</th><th data-i18n="packets">Paketes</th></tr></thead>
+            <tbody id="local-table"><tr><td colspan="8" class="empty-row">SatNOGS Network dati tiek ielādēti…</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel table-panel">
+        <div class="panel-heading">
+          <div><p class="section-kicker" data-i18n="selected_remote_station">IZVĒLĒTĀ ATTĀLINĀTĀ STACIJA</p><h2 data-i18n="public_observations">Publiskie SatNOGS novērojumi</h2></div>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th data-i18n="observation_col">Novērojums</th><th data-i18n="utc_start">UTC sākums</th><th data-i18n="satellite">Satelīts</th><th data-i18n="norad">NORAD</th><th data-i18n="frequency">Frekvence</th><th data-i18n="mode">Režīms</th><th data-i18n="status">Statuss</th></tr></thead>
+            <tbody id="remote-table"><tr><td colspan="7" class="empty-row">Izvēlētās stacijas dati tiek ielādēti…</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+
+    <section id="layer-tracker" class="app-layer" data-layer-panel="tracker" hidden>
+      <section class="panel layer-placeholder">
+        <p class="section-kicker" data-i18n="layer_2">2. SLĀNIS</p>
+        <h2>TRACKER</h2>
+        <p class="muted" data-i18n="tracker_description">Šeit būs detalizētais pārlidojuma trackeris, pasaules karte un waterfall.</p>
+      </section>
+    </section>
+
+    <section id="layer-archive" class="app-layer" data-layer-panel="archive" hidden>
+      <section class="panel layer-placeholder">
+        <p class="section-kicker" data-i18n="layer_3">3. SLĀNIS</p>
+        <h2>ARCHIVE</h2>
+        <p class="muted" data-i18n="archive_description">Šeit būs pabeigtie novērojumi, SatNOGS artifacts, waterfall un novērtēšana.</p>
+      </section>
+    </section>
+  </main>
+
+  <footer><span>YL3GBC SatNOGS Monitor</span><span>Arnis Armans · Latvija</span><span data-i18n="read_only">Tikai lasīšanas režīms</span></footer>
+  <script src="/static/app.js?v=20260812-0070" defer></script>
+</body>
+</html>
