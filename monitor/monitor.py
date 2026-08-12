@@ -48,12 +48,15 @@ NETWORK_BASE = "https://network.satnogs.org"
 DB_BASE = "https://db.satnogs.org"
 USER_AGENT = "YL3GBC-SatNOGS-Monitor/current"
 REMOTE_CACHE_SECONDS = 60
+DB_CACHE_SECONDS = 86400
 
 
 NUMBER_RE = re.compile(r"[-+]?[0-9]+(?:\.[0-9]+)?")
 STATION_ID_RE = re.compile(r"^[0-9]{1,9}$")
 REMOTE_CACHE: dict[str, tuple[float, object]] = {}
 REMOTE_CACHE_LOCK = Lock()
+LAST_GOOD_OBSERVATIONS: dict[str, list[dict[str, object]]] = {}
+LAST_GOOD_LOCK = Lock()
 
 
 def utc_now() -> str:
@@ -182,11 +185,11 @@ def local_payload() -> dict[str, object]:
     }
 
 
-def cached_json(url: str) -> object:
+def cached_json(url: str, ttl=REMOTE_CACHE_SECONDS) -> object:
     now = time.monotonic()
     with REMOTE_CACHE_LOCK:
         cached = REMOTE_CACHE.get(url)
-        if cached and now - cached[0] < REMOTE_CACHE_SECONDS:
+        if cached and now - cached[0] < ttl:
             return cached[1]
 
     request = Request(url, headers={"Accept": "application/json", "User-Agent": USER_AGENT})
@@ -221,7 +224,7 @@ def fetch_satnogs_db_name(norad: str) -> str | None:
     )
 
     try:
-        rows = normalize_collection(cached_json(url))
+        rows = normalize_collection(cached_json(url, DB_CACHE_SECONDS))
     except (
         HTTPError,
         URLError,
@@ -239,6 +242,30 @@ def fetch_satnogs_db_name(norad: str) -> str | None:
         if name:
             return str(name).strip()
 
+    return None
+
+
+def fetch_satnogs_db_image(norad: str) -> str | None:
+    norad = str(norad or "").strip()
+    if not norad.isdigit():
+        return None
+    url = f"{DB_BASE}/api/satellites/?{urlencode({'norad_cat_id': norad})}"
+    try:
+        rows = normalize_collection(cached_json(url, DB_CACHE_SECONDS))
+    except (HTTPError, URLError, TimeoutError, OSError, json.JSONDecodeError):
+        return None
+    for row in rows:
+        if str(row.get("norad_cat_id", "")).strip() != norad:
+            continue
+        image = str(row.get("image") or "").strip()
+        if not image:
+            return None
+        if image.startswith(("http://", "https://")):
+            return image
+        return (
+            "https://db-satnogs.freetls.fastly.net/media/"
+            + image.lstrip("/")
+        )
     return None
 
 
@@ -275,9 +302,78 @@ def enrich_observation_names(
         if db_name:
             item["satnogs_db_name"] = db_name
 
+        db_image = fetch_satnogs_db_image(norad)
+        if db_image:
+            item["satnogs_db_image"] = db_image
+
         result.append(item)
 
     return result
+
+
+def fetch_db_transmitter(uuid: str):
+    uuid = str(uuid or "").strip()
+    if not uuid:
+        return None
+    url = f"{DB_BASE}/api/transmitters/{uuid}/"
+    try:
+        row = cached_json(url, DB_CACHE_SECONDS)
+    except (HTTPError, URLError, TimeoutError, OSError,
+            json.JSONDecodeError):
+        return None
+    return row if isinstance(row, dict) else None
+
+
+def enrich_transmitters(rows):
+    uuids = sorted({
+        str(x.get("transmitter") or "").strip()
+        for x in rows if x.get("transmitter")
+    })
+    if not uuids:
+        return rows
+    workers = min(8, len(uuids))
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        found = dict(zip(uuids, ex.map(fetch_db_transmitter, uuids)))
+    result = []
+    for row in rows:
+        item = dict(row)
+        tx = found.get(str(item.get("transmitter") or "").strip())
+        if tx:
+            freq = tx.get("downlink_low")
+            if item.get("frequency") in (None, "", 0):
+                item["frequency"] = freq
+            if item.get("downlink_low") in (None, "", 0):
+                item["downlink_low"] = freq
+            if not item.get("transmitter_mode"):
+                item["transmitter_mode"] = tx.get("mode")
+        result.append(item)
+    return result
+
+
+def fetch_today_observations(station_id: str):
+    today = datetime.now(timezone.utc).date()
+    tomorrow = today.fromordinal(today.toordinal() + 1)
+
+    params = {
+        "ground_station": station_id,
+        "start__gte": today.isoformat() + "T00:00:00Z",
+        "start__lt": tomorrow.isoformat() + "T00:00:00Z",
+    }
+
+    url = (
+        NETWORK_BASE
+        + "/api/observations/?"
+        + urlencode(params)
+    )
+
+    rows = normalize_collection(
+        cached_json(url, 300)
+    )
+    rows.sort(
+        key=lambda x: str(x.get("start", "")),
+        reverse=True,
+    )
+    return rows
 
 
 def fetch_station(station_id: str) -> dict[str, object]:
@@ -314,24 +410,54 @@ def fetch_station(station_id: str) -> dict[str, object]:
         station_rows[0] if station_rows else None,
     )
 
-    observations: list[dict[str, object]] = []
+    today_observations = []
     observations_error: str | None = None
-    observations_url = (
-        f"{NETWORK_BASE}/api/observations/?"
+
+    try:
+        today_observations = fetch_today_observations(station_id)
+    except (HTTPError, URLError, TimeoutError, OSError,
+            json.JSONDecodeError) as error:
+        observations_error = str(error)
+        print(f"TODAY observations error: {error}", flush=True)
+
+    with LAST_GOOD_LOCK:
+        if today_observations:
+            LAST_GOOD_OBSERVATIONS[station_id] = [
+                dict(row) for row in today_observations
+            ]
+        elif station_id in LAST_GOOD_OBSERVATIONS:
+            today_observations = [
+                dict(row)
+                for row in LAST_GOOD_OBSERVATIONS[station_id]
+            ]
+
+    today_observations = enrich_observation_names(today_observations)
+    today_observations = enrich_transmitters(today_observations)
+
+    observations = today_observations
+    future_observations = []
+
+    jobs = []
+    jobs_url = (
+        f"{NETWORK_BASE}/api/jobs/?"
         f"{urlencode({'ground_station': station_id})}"
     )
     try:
-        observations = normalize_collection(cached_json(observations_url))[:25]
-    except (
-        HTTPError,
-        URLError,
-        TimeoutError,
-        OSError,
-        json.JSONDecodeError,
-    ) as error:
-        observations_error = str(error)
+        jobs = normalize_collection(cached_json(jobs_url))
+        now_ts = datetime.now(timezone.utc).timestamp()
 
-    observations = enrich_observation_names(observations)
+        def job_time(row, key, default):
+            try:
+                value = str(row.get(key, "")).replace("Z", "+00:00")
+                return datetime.fromisoformat(value).timestamp()
+            except ValueError:
+                return default
+
+        jobs = [row for row in jobs if job_time(row, "end", 0) >= now_ts]
+        jobs.sort(key=lambda row: job_time(row, "start", float("inf")))
+        jobs = enrich_observation_names(jobs[:100])
+    except (HTTPError, URLError, TimeoutError, OSError, json.JSONDecodeError):
+        jobs = []
 
     if station is None and not observations:
         raise RuntimeError(station_error or observations_error or "Stacija nav atrasta")
@@ -341,6 +467,9 @@ def fetch_station(station_id: str) -> dict[str, object]:
         "station_id": station_id,
         "station": station,
         "observations": observations,
+        "today_observations": today_observations,
+        "jobs": jobs,
+        "future_observations": future_observations,
         "public_url": f"{NETWORK_BASE}/stations/{station_id}/",
         "partial_error": station_error if station is None else observations_error,
     }

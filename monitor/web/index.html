@@ -21,19 +21,24 @@
     </div>
 
     <nav class="layer-nav" aria-label="Monitora slāņi">
-      <button class="layer-button active" type="button" data-layer="monitor">MONITOR</button>
-      <button class="layer-button" type="button" data-layer="tracker">TRACKER</button>
-      <button class="layer-button" type="button" data-layer="archive">ARCHIVE</button>
+      <button class="layer-button active" type="button" data-layer="monitor" data-i18n="monitor">PĀRSKATS</button>
+      <button class="layer-button" type="button" data-layer="tracker" data-i18n="tracker">ORBĪTA</button>
+      <button class="layer-button" type="button" data-layer="archive" data-i18n="archive">VĒSTURE</button>
+<button class="layer-button" type="button" data-layer="manual" data-i18n="manual">ROKASGRĀMATA</button>
+<button class="layer-button" type="button" data-layer="faq" data-i18n="faq">FAQ</button>
     </nav>
 
     <div class="top-actions">
       <div class="language-switcher" aria-label="Language">
         <button class="lang-button" type="button" data-lang="lv" title="Latviešu">🇱🇻 <span>LV</span></button>
+        <button class="lang-button" type="button" data-lang="lt" title="Lietuvių">🇱🇹 <span>LT</span></button>
+        <button class="lang-button" type="button" data-lang="et" title="Eesti">🇪🇪 <span>EE</span></button>
         <button class="lang-button" type="button" data-lang="en" title="English">🇬🇧 <span>EN</span></button>
         <button class="lang-button" type="button" data-lang="pl" title="Polski">🇵🇱 <span>PL</span></button>
+        <button class="lang-button" type="button" data-lang="it" title="Italiano">🇮🇹 <span>IT</span></button>
         <button class="lang-button" type="button" data-lang="ru" title="Русский">🇷🇺 <span>RU</span></button>
       </div>
-      
+
       <div class="datetime-cluster">
         <div class="time-block">
           <span data-i18n="utc_date">UTC DATUMS</span>
@@ -74,7 +79,13 @@
           </div>
           <span id="station-help" data-i18n="station_help">ID nav slepens. API tokens netiek izmantots.</span>
         </form>
-        <div class="saved-stations" id="saved-stations" aria-label="Saglabātās stacijas"></div>
+        <div class="station-mode-row">
+          <span id="station-type-badge" class="station-type-badge">—</span>
+          <button id="save-station-button" class="secondary-button"
+            type="button" data-i18n="save_station" hidden>Saglabāt staciju</button>
+        </div>
+        <div class="saved-stations" id="saved-stations"
+          aria-label="Saglabātās stacijas"></div>
       </section>
 
       <section class="status-line" aria-live="polite">
@@ -85,9 +96,14 @@
 
       <section class="metric-grid">
         <article class="metric-card accent-card">
-          <div class="metric-head"><span data-i18n="latest_satellite">PĒDĒJAIS SATELĪTS</span><b class="live-badge" data-i18n="latest">JAUNĀKAIS</b></div>
+          <div class="metric-head"><span data-i18n="next_satellite">NĀKAMAIS SATELĪTS</span><b class="live-badge" id="latest-state-badge" data-i18n="next">NĀKAMAIS</b></div>
+          <div class="satellite-image-box">
+            <img id="satellite-image" alt="" hidden>
+            <span id="satellite-image-placeholder">🛰</span>
+          </div>
           <strong class="metric-main satellite-name" id="latest-satellite">—</strong>
-          <p id="latest-meta">NORAD — · novērojums —</p>
+          <p id="latest-meta">— UTC</p>
+          <p id="latest-details">NORAD — · novērojums —</p>
         </article>
         <article class="metric-card">
           <div class="metric-head"><span data-i18n="signal">SIGNĀLS</span><b>dB</b></div>
@@ -129,9 +145,16 @@
           <dl class="station-facts">
             <div><dt data-i18n="station_id_fact">Stacijas ID</dt><dd id="remote-id">2729</dd></div>
             <div><dt data-i18n="owner">Īpašnieks</dt><dd id="remote-owner">—</dd></div>
+            <div><dt data-i18n="callsign">Callsign</dt><dd id="remote-callsign">—</dd></div>
+            <div><dt data-i18n="qth">QTH</dt><dd id="remote-qth">—</dd></div>
+            <div><dt data-i18n="coordinates">Koordinātas</dt><dd id="remote-coordinates">—</dd></div>
             <div><dt data-i18n="qth_locator">QTH lokators</dt><dd id="remote-locator">—</dd></div>
             <div><dt data-i18n="client_version">Klienta versija</dt><dd id="remote-client">—</dd></div>
-            <div><dt data-i18n="recent_data_count">Pēdējo datu skaits</dt><dd id="remote-observation-count">—</dd></div>
+            <div id="remote-first-observation-row"><dt data-i18n="first_satnogs_observation">Pirmais SatNOGS novērojums</dt><dd id="remote-first-observation">—</dd></div>
+            <div><dt data-i18n="station_date">Datums</dt><dd id="remote-date">—</dd></div>
+            <div><dt data-i18n="observations_today">Novērojumi šodien</dt><dd id="remote-observation-count">—</dd></div>
+            <div><dt data-i18n="observations_total">Novērojumi kopā</dt><dd id="remote-observations-total">—</dd></div>
+            <div><dt data-i18n="packets_today">Dekodētās paketes šodien</dt><dd id="remote-packets-today">—</dd></div>
           </dl>
           <a class="network-link" id="network-link" href="https://network.satnogs.org/stations/2729/" target="_blank" rel="noopener" data-i18n="open_network">Atvērt SatNOGS Network ↗</a>
           <p class="remote-message" id="remote-message"></p>
@@ -194,9 +217,24 @@
         <p class="muted" data-i18n="archive_description">Šeit būs pabeigtie novērojumi, SatNOGS artifacts, waterfall un novērtēšana.</p>
       </section>
     </section>
-  </main>
+  <section id="layer-manual" class="app-layer" data-layer-panel="manual" hidden>
+  <section class="panel layer-placeholder"><p class="section-kicker">4. SLĀNIS</p>
+  <h2 data-i18n="manual">ROKASGRĀMATA</h2></section>
+</section>
+<section id="layer-faq" class="app-layer" data-layer-panel="faq" hidden>
+  <section class="panel layer-placeholder">
+    <p class="section-kicker" data-i18n="layer_5">5. SLĀNIS</p>
+    <h2 data-i18n="faq">FAQ</h2>
+  </section>
+</section>
+</main>
 
-  <footer><span>YL3GBC SatNOGS Monitor</span><span>Arnis Armans · Latvija</span><span data-i18n="read_only">Tikai lasīšanas režīms</span></footer>
-  <script src="/static/app.js?v=20260812-0070" defer></script>
+  <footer>
+    <span>YL3GBC SatNOGS Monitor</span>
+    <span>Arnis Armans · Latvija</span>
+    <span data-i18n="read_only">Tikai lasīšanas režīms</span>
+    <span class="alpha-version">ALFA versija 0.01</span>
+  </footer>
+  <script src="/static/app.js?v=20260812-satcard3" defer></script>
 </body>
 </html>

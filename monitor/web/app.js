@@ -579,10 +579,8 @@ function selectChartMode(mode) {
 
 
 const LANGUAGE_LOCALES = {
-  lv: "lv-LV",
-  en: "en-GB",
-  pl: "pl-PL",
-  ru: "ru-RU",
+  lv:"lv-LV", lt:"lt-LT", et:"et-EE", en:"en-GB",
+  pl:"pl-PL", it:"it-IT", ru:"ru-RU",
 };
 
 function formatTranslation(text, values = {}) {
@@ -635,9 +633,6 @@ function applyTranslations() {
   }
 
   for (const button of document.querySelectorAll("[data-lang]")) {
-for (const button of document.querySelectorAll("[data-chart]")) {
-  button.addEventListener("click", () => selectChartMode(button.dataset.chart));
-}
     button.classList.toggle("active", button.dataset.lang === state.lang);
   }
 
@@ -828,9 +823,29 @@ function saveStationId(stationId) {
   renderSavedStations();
 }
 
+function stationKind(id = state.stationId) {
+  const current = String(id || "");
+  const def = String(state.local?.default_station_id || "2729");
+  if (current === def) return "default";
+  if (state.saved.includes(current)) return "saved";
+  return "temporary";
+}
+
+function updateStationTypeUI() {
+  const kind = stationKind();
+  const keys = {
+    default: "default_station",
+    temporary: "temporary_station",
+    saved: "saved_station"
+  };
+  el("station-type-badge").textContent = t(keys[kind]);
+  el("save-station-button").hidden = kind !== "temporary";
+}
+
 function renderSavedStations() {
   const holder = el("saved-stations");
   holder.replaceChildren();
+  updateStationTypeUI();
   for (const stationId of state.saved) {
     const button = document.createElement("button");
     button.type = "button";
@@ -895,7 +910,7 @@ async function selectStation(stationId) {
   }
   state.stationId = stationId;
   el("station-id").value = stationId;
-  saveStationId(stationId);
+  renderSavedStations();
   el("remote-name").textContent = `${t("station")} ${stationId}`;
   el("remote-id").textContent = stationId;
   el("network-link").href = `https://network.satnogs.org/stations/${stationId}/`;
@@ -903,8 +918,12 @@ async function selectStation(stationId) {
   el("network-status").textContent = t("station_loading", { id: stationId });
   el("remote-state").className = "remote-state";
   el("remote-state").textContent = t("waiting");
-  el("remote-table").innerHTML = '<tr><td colspan="7" class="empty-row">Dati tiek ielādēti…</td></tr>';
-  el("local-table").innerHTML = '<tr><td colspan="8" class="empty-row">Dati tiek ielādēti…</td></tr>';
+  if (!state.selectedRows.length) {
+    el("remote-table").innerHTML =
+      '<tr><td colspan="7" class="empty-row">Dati tiek ielādēti…</td></tr>';
+    el("local-table").innerHTML =
+      '<tr><td colspan="8" class="empty-row">Dati tiek ielādēti…</td></tr>';
+  }
 
   try {
     const payload = await fetchJson(`/api/station?id=${encodeURIComponent(stationId)}`);
@@ -920,32 +939,141 @@ async function selectStation(stationId) {
   }
 }
 
+
+function rememberedPass(stationId) {
+  const key = `yl3gbc-monitor-pass-${stationId}`;
+  try {
+    const row = JSON.parse(localStorage.getItem(key) || "null");
+    if (!row) return null;
+    const end = new Date(observationValue(row, ["end","end_time"], "")).getTime();
+    if (!Number.isFinite(end) || end <= Date.now()) {
+      localStorage.removeItem(key);
+      return null;
+    }
+    return row;
+  } catch (_) {
+    return null;
+  }
+}
+
+function rememberPass(stationId, row) {
+  if (!row) return;
+  localStorage.setItem(
+    `yl3gbc-monitor-pass-${stationId}`,
+    JSON.stringify(row)
+  );
+}
+
 function renderRemote(payload) {
   state.remote = payload;
   const station = payload.station || {};
   const rows = payload.observations || [];
+  const jobRows = payload.jobs || payload.future_observations || [];
   state.selectedRows = rows;
   const stationName = stationValue(station, ["name", "station_name"], `${t("station")} ${payload.station_id}`);
   const status = String(stationValue(station, ["status"], "Nezināms"));
   el("remote-name").textContent = stationName;
   el("remote-id").textContent = payload.station_id;
   el("remote-owner").textContent = safeText(stationValue(station, ["owner", "owner_name", "user"]));
+  el("remote-callsign").textContent =
+    safeText(stationValue(
+      station,
+      ["callsign", "station_callsign", "name"]
+    ));
+
+  const qth = stationValue(
+    station,
+    ["location", "qth", "city", "town"],
+    ""
+  );
+  el("remote-qth").textContent = qth || "";
+  el("remote-qth").parentElement.style.display =
+    qth ? "" : "none";
+
+  const lat = stationValue(station, ["lat", "latitude"], "");
+  const lon = stationValue(station, ["lng", "lon", "longitude"], "");
+  el("remote-coordinates").textContent =
+    lat !== "" && lon !== "" ? `${lat}, ${lon}` : "—";
   el("remote-locator").textContent = safeText(stationValue(station, ["qthlocator", "qth_locator", "locator"]));
   el("remote-client").textContent = safeText(stationValue(station, ["client_version", "client"]));
-  el("remote-observation-count").textContent = String(rows.length);
+  const utcNow = new Date(payload.generated_at || Date.now());
+el("remote-date").textContent =
+  `${String(utcNow.getUTCDate()).padStart(2,"0")}.` +
+  `${String(utcNow.getUTCMonth()+1).padStart(2,"0")}.` +
+  `${utcNow.getUTCFullYear()}`;
+const firstObsRow = el("remote-first-observation-row");
+if (String(payload.station_id) === "2729") {
+  el("remote-first-observation").textContent = "08.07.2022";
+  firstObsRow.style.display = "";
+} else {
+  firstObsRow.style.display = "none";
+}
+el("remote-observation-count").textContent = String(rows.length);
+el("remote-observations-total").textContent = safeText(stationValue(station, ["observations"]));
+const knownPackets = rows.map(packetCountFromObservation).filter(v => v !== null);
+el("remote-packets-today").textContent =
+  knownPackets.length ? String(knownPackets.reduce((a,b) => a+b, 0)) : "—";
   el("network-link").href = payload.public_url;
   el("remote-state").textContent = status.toUpperCase();
   el("remote-state").className = `remote-state ${status.toLowerCase().includes("online") ? "online" : status.toLowerCase().includes("offline") ? "offline" : ""}`;
   el("remote-message").textContent = payload.partial_error ? t("partial_data") : "";
 
   const latest = rows[0];
-  if (latest) {
-    const observationId = observationValue(latest, ["id", "observation_id"], "—");
-    el("latest-satellite").textContent = satelliteFromObservation(latest);
-    el("latest-meta").textContent = `NORAD ${safeText(observationValue(latest, ["norad_cat_id", "norad"]))} · ${t("observation")} ${safeText(observationId)}`;
+  const now = Date.now();
+  const timed = jobRows.map(row => ({
+    row,
+    start: new Date(observationValue(row, ["start","start_time"], "")).getTime(),
+    end: new Date(observationValue(row, ["end","end_time"], "")).getTime()
+  })).filter(x => Number.isFinite(x.start) && Number.isFinite(x.end));
+
+  let active = timed.filter(x => x.start <= now && x.end > now)
+    .sort((a,b) => a.start-b.start)[0]?.row;
+  const next = timed.filter(x => x.start > now)
+    .sort((a,b) => a.start-b.start)[0]?.row;
+
+  const remembered = rememberedPass(payload.station_id);
+  if (!active && remembered) {
+    const rs = new Date(
+      observationValue(remembered, ["start","start_time"], "")
+    ).getTime();
+    const re = new Date(
+      observationValue(remembered, ["end","end_time"], "")
+    ).getTime();
+    if (rs <= now && now < re) active = remembered;
+  }
+
+  if (active) rememberPass(payload.station_id, active);
+  else if (next) rememberPass(payload.station_id, next);
+
+  const pass = active || next;
+
+  if (pass) {
+    const id = observationValue(pass, ["id","observation_id"], "—");
+    const when = new Date(observationValue(pass, [active ? "end" : "start"], ""));
+    const max = observationValue(pass, ["max_altitude"], "—");
+    el("latest-state-badge").textContent = active ? "ONLINE" : t("next");
+    el("latest-satellite").textContent = satelliteFromObservation(pass);
+    el("latest-meta").textContent = `${active ? "LOS" : "AOS"} ${when.toISOString().replace("T"," ").slice(0,19)} UTC`;
+    const freq = frequencyText(
+      observationValue(pass, ["frequency","downlink_low"], null)
+    );
+    const mode = observationValue(
+      pass, ["mode","transmitter_mode"], "—"
+    );
+    el("latest-details").innerHTML =
+      `FREQ ${freq} · ${mode} · MAX ELEV ${max}° · ` +
+      `NORAD ${safeText(observationValue(pass, ["norad_cat_id","norad"]))}<br>` +
+      `${t("observation")} ${safeText(id)}`;
+
+    const img=el("satellite-image"), ph=el("satellite-image-placeholder");
+    const url=observationValue(pass, ["satnogs_db_image"], "");
+    img.onerror=()=>{img.hidden=true; ph.hidden=false;};
+    if(url){img.src=url; img.hidden=false; ph.hidden=true;}
+    else{img.removeAttribute("src"); img.hidden=true; ph.hidden=false;}
   } else {
-    el("latest-satellite").textContent = "—";
-    el("latest-meta").textContent = "NORAD — · novērojums —";
+    el("latest-satellite").textContent="—";
+    el("latest-meta").textContent="— UTC";
+    el("latest-details").textContent="NORAD —";
   }
 
   // Signal/SNR/packet cards intentionally remain disconnected from the old local daily TXT log.
@@ -984,7 +1112,7 @@ function renderSelectedTable(rows) {
   const tbody = el("local-table");
   tbody.replaceChildren();
   if (!filtered.length) {
-    tbody.innerHTML = '<tr><td colspan="8" class="empty-row">${escapeHtml(t("no_observations"))}</td></tr>';
+    tbody.innerHTML = `<tr><td colspan="8" class="empty-row">${escapeHtml(t("no_observations"))}</td></tr>`;
     return;
   }
   for (const row of filtered) {
@@ -1013,7 +1141,7 @@ function renderRemoteTable(rows) {
   const tbody = el("remote-table");
   tbody.replaceChildren();
   if (!rows.length) {
-    tbody.innerHTML = '<tr><td colspan="7" class="empty-row">${escapeHtml(t("no_public_observations"))}</td></tr>';
+    tbody.innerHTML = `<tr><td colspan="7" class="empty-row">${escapeHtml(t("no_public_observations"))}</td></tr>`;
     return;
   }
   for (const row of rows.slice(0, 25)) {
@@ -1062,9 +1190,14 @@ el("station-form").addEventListener("submit", (event) => {
   selectStation(el("station-id").value.trim());
 });
 el("refresh-button").addEventListener("click", refreshAll);
+el("save-station-button").addEventListener("click", () => {
+  saveStationId(state.stationId);
+  updateStationTypeUI();
+});
 el("local-filter").addEventListener("input", () => renderSelectedTable(state.selectedRows));
 for (const button of document.querySelectorAll("[data-layer]")) button.addEventListener("click", () => selectLayer(button.dataset.layer));
 for (const button of document.querySelectorAll("[data-lang]")) button.addEventListener("click", () => setLanguage(button.dataset.lang));
+for (const button of document.querySelectorAll("[data-chart]")) button.addEventListener("click", () => selectChartMode(button.dataset.chart));
 
 
 window.addEventListener(
