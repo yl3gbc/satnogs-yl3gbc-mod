@@ -126,5 +126,6 @@
   "status_unknown": "NIEZNANY",
   "status_failed": "NIEUDANY",
   "station_clock_date": "DATA STACJI",
-  "station_clock_time": "CZAS STACJI"
+  "station_clock_time": "CZAS STACJI",
+  "local_log_on": "Lokalny dziennik dzienny: WŁĄCZONY"
 }

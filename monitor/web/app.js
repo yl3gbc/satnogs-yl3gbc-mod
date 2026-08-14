@@ -2,6 +2,7 @@
 
 const state = {
   local: null,
+  signalLog: {enabled:false, available:false, rows:[]},
   stationId: "2729",
   selectedRows: [],
   saved: [],
@@ -517,6 +518,134 @@ function drawPacketsChart(rows) {
 }
 
 
+function drawElevationChart(rows) {
+  const items =
+    completedObservationRows(rows)
+      .map((row) => ({
+        row,
+        elevation: Number(
+          observationValue(row, ["max_altitude"], NaN)
+        )
+      }))
+      .filter((item) => Number.isFinite(item.elevation))
+      .slice(0, 12)
+      .reverse()
+      .map((item) => ({
+        label: satelliteFromObservation(item.row),
+        value: item.elevation
+      }));
+
+  if (!items.length) {
+    showChartEmpty("chart_empty_elevation");
+    return;
+  }
+
+  drawBarChart(items, "value", "label");
+}
+
+
+function drawRfChart(rows) {
+  const items=completedObservationRows(rows).map(row=>({
+    row,log:signalLogForObservation(row)
+  })).filter(x=>x.log).map(x=>({
+    label:satelliteFromObservation(x.row),
+    signal:Number.parseFloat(x.log.signal),
+    noise:Number.parseFloat(x.log.noise)
+  })).filter(x=>
+    Number.isFinite(x.signal) &&
+    Number.isFinite(x.noise)
+  ).slice(0,12).reverse();
+
+  if(!items.length){
+    showChartEmpty("chart_empty_rf");
+    return;
+  }
+
+  const c=prepareChartCanvas();
+  if(!c)return;
+
+  const {ctx,width,height,accent,text,muted,grid}=c;
+  const q={top:24,right:20,bottom:58,left:54};
+  const w=width-q.left-q.right;
+  const h=height-q.top-q.bottom;
+
+  const values=items.flatMap(x=>[x.signal,x.noise]);
+  let lo=Math.min(...values);
+  let hi=Math.max(...values);
+
+  if(lo===hi){lo-=1;hi+=1;}
+  const pad=(hi-lo)*0.12;
+  lo-=pad; hi+=pad;
+
+  const X=i=>q.left+w*i/Math.max(items.length-1,1);
+  const Y=v=>q.top+(hi-v)*h/(hi-lo);
+
+  ctx.font="11px system-ui,sans-serif";
+  ctx.textBaseline="middle";
+
+  for(let n=0;n<=4;n++){
+    const y=q.top+h*n/4;
+    const v=hi-(hi-lo)*n/4;
+    ctx.strokeStyle=grid;
+    ctx.beginPath();
+    ctx.moveTo(q.left,y);
+    ctx.lineTo(width-q.right,y);
+    ctx.stroke();
+    ctx.fillStyle=muted;
+    ctx.textAlign="right";
+    ctx.fillText(v.toFixed(1),q.left-8,y);
+  }
+
+  for(const [key,color] of [
+    ["signal",accent],
+    ["noise",text]
+  ]){
+    ctx.strokeStyle=color;
+    ctx.lineWidth=2;
+    ctx.beginPath();
+    items.forEach((x,i)=>{
+      const a=X(i),b=Y(x[key]);
+      i ? ctx.lineTo(a,b) : ctx.moveTo(a,b);
+    });
+    ctx.stroke();
+
+    items.forEach((x,i)=>{
+      ctx.fillStyle=color;
+      ctx.beginPath();
+      ctx.arc(X(i),Y(x[key]),3,0,Math.PI*2);
+      ctx.fill();
+    });
+  }
+}
+
+function drawSnrChart(rows) {
+  const items=completedObservationRows(rows).map(row=>({
+    row,log:signalLogForObservation(row)
+  })).filter(x=>x.log).map(x=>({
+    label:satelliteFromObservation(x.row),
+    value:Number.parseFloat(x.log["SNR_burst(P95)"])
+  })).filter(x=>Number.isFinite(x.value)).slice(0,12).reverse();
+  if(!items.length){showChartEmpty("chart_empty_snr");return;}
+  const c=prepareChartCanvas(); if(!c)return;
+  const {ctx,width,height,accent,text,muted,grid}=c;
+  const q={top:24,right:20,bottom:58,left:50};
+  const w=width-q.left-q.right,h=height-q.top-q.bottom;
+  let lo=Math.min(...items.map(x=>x.value));
+  let hi=Math.max(...items.map(x=>x.value));
+  if(lo===hi){lo-=1;hi+=1;}
+  const pad=(hi-lo)*0.12; lo-=pad; hi+=pad;
+  const X=i=>q.left+w*i/Math.max(items.length-1,1);
+  const Y=v=>q.top+(hi-v)*h/(hi-lo);
+  ctx.font="11px system-ui,sans-serif";ctx.textBaseline="middle";
+  for(let n=0;n<=4;n++){const y=q.top+h*n/4,v=hi-(hi-lo)*n/4;
+    ctx.strokeStyle=grid;ctx.beginPath();ctx.moveTo(q.left,y);ctx.lineTo(width-q.right,y);ctx.stroke();
+    ctx.fillStyle=muted;ctx.textAlign="right";ctx.fillText(v.toFixed(1),q.left-8,y);}
+  ctx.strokeStyle=accent;ctx.lineWidth=2;ctx.beginPath();
+  items.forEach((x,i)=>{const a=X(i),b=Y(x.value);i?ctx.lineTo(a,b):ctx.moveTo(a,b);});ctx.stroke();
+  items.forEach((x,i)=>{const a=X(i),b=Y(x.value);ctx.fillStyle=accent;ctx.beginPath();ctx.arc(a,b,3,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle=text;ctx.textAlign="center";ctx.fillText(x.value.toFixed(1),a,b-12);});
+}
+
 function renderActiveChart(
   rows = state.selectedRows
 ) {
@@ -534,6 +663,16 @@ function renderActiveChart(
       t(config.title);
   }
 
+  if (state.chartMode === "snr") {
+    drawSnrChart(rows);
+    return;
+  }
+
+  if (state.chartMode === "rf") {
+    drawRfChart(rows);
+    return;
+  }
+
   if (
     state.chartMode ===
     "status"
@@ -547,6 +686,11 @@ function renderActiveChart(
     "packets"
   ) {
     drawPacketsChart(rows);
+    return;
+  }
+
+  if (state.chartMode === "elevation") {
+    drawElevationChart(rows);
     return;
   }
 
@@ -938,14 +1082,40 @@ async function fetchJson(url) {
   return payload;
 }
 
+function signalLogForObservation(row) {
+  const id=String(
+    observationValue(row, ["id","observation_id"], "")
+  );
+  if (!id) return null;
+  return (state.signalLog?.rows || []).find(
+    x => String(x.observation || "") === id
+  ) || null;
+}
+
 async function loadLocalSystem() {
   try {
     const payload = await fetchJson("/api/local");
     state.local = payload;
-    if (!state.saved.length) loadSavedStations(String(payload.default_station_id || "2729"));
+    state.signalLog = payload.local_signal_log_enabled
+      ? await fetchJson("/api/signal-log").catch(
+          () => ({enabled:false, available:false, rows:[]})
+        )
+      : {
+          enabled:false,
+          available:payload.local_signal_log_available,
+          rows:[]
+        };
+
+    if (!state.saved.length)
+      loadSavedStations(String(payload.default_station_id || "2729"));
     renderLocalSystem(payload);
-    el("local-dot").className = "off";
-    el("local-status").textContent = t("local_log_off");
+    el("local-dot").className =
+      payload.local_signal_log_enabled ? "ok" : "off";
+    el("local-status").textContent = t(
+      payload.local_signal_log_enabled
+        ? "local_log_on"
+        : "local_log_off"
+    );
   } catch (error) {
     el("local-dot").className = "error";
     el("local-status").textContent = t("local_status_unavailable", { error: error.message });
@@ -1154,8 +1324,25 @@ el("remote-packets-today").textContent =
   el("remote-state").className = `remote-state ${status.toLowerCase().includes("online") ? "online" : status.toLowerCase().includes("offline") ? "offline" : ""}`;
   el("remote-message").textContent = payload.partial_error ? t("partial_data") : "";
 
-  const latest = rows[0];
   const now = Date.now();
+  const completed = rows.filter(row => {
+    const end = new Date(
+      observationValue(row, ["end","end_time"], "")
+    ).getTime();
+    return Number.isFinite(end) && end <= now;
+  }).sort((a,b) => {
+    const at = new Date(
+      observationValue(a, ["end","end_time"], "")
+    ).getTime();
+    const bt = new Date(
+      observationValue(b, ["end","end_time"], "")
+    ).getTime();
+    return bt - at;
+  });
+  const latest =
+    completed.find(row => signalLogForObservation(row))
+    || completed[0]
+    || null;
   const timed = jobRows.map(row => ({
     row,
     start: new Date(observationValue(row, ["start","start_time"], "")).getTime(),
@@ -1215,21 +1402,32 @@ el("remote-packets-today").textContent =
     el("latest-details").textContent="NORAD —";
   }
 
-  // Signal/SNR/packet cards intentionally remain disconnected from the old local daily TXT log.
-  el("latest-signal").textContent = "—";
-  el("latest-noise").textContent = t("artifacts_next");
-  el("latest-snr").textContent = "—";
-  el("latest-snr-range").textContent = t("artifacts_next");
-  const latestPacketCount =
-    latest
-      ? packetCountFromObservation(latest)
-      : null;
+  const logRow = latest ? signalLogForObservation(latest) : null;
+
+  if (logRow) {
+    el("latest-signal").textContent = logRow.signal || "—";
+    el("latest-noise").textContent =
+      `${t("noise")}: ${logRow.noise || "—"}`;
+    el("latest-snr").textContent =
+      logRow["SNR_burst(P95)"] || "—";
+    el("latest-snr-range").textContent =
+      `AVG ${logRow.SNR_vid || "—"} · P99 ${logRow["SNR_peak(P99)"] || "—"}`;
+  } else {
+    el("latest-signal").textContent = "—";
+    el("latest-noise").textContent = t("artifacts_next");
+    el("latest-snr").textContent = "—";
+    el("latest-snr-range").textContent = t("artifacts_next");
+  }
+
+  const localPackets = Number.parseInt(
+    logRow?.dekodetas_paketes ?? "", 10
+  );
+  const latestPacketCount = Number.isFinite(localPackets)
+    ? localPackets
+    : (latest ? packetCountFromObservation(latest) : null);
 
   el("latest-packets").textContent =
-    latestPacketCount === null
-      ? "—"
-      : String(latestPacketCount);
-
+    latestPacketCount === null ? "—" : String(latestPacketCount);
   el("packet-note").textContent =
     latestPacketCount === null
       ? t("chart_packets_unavailable")
@@ -1256,22 +1454,21 @@ function renderSelectedTable(rows) {
   }
   for (const row of filtered) {
     const observationId = observationValue(row, ["id", "observation_id"], "");
+    const logRow = signalLogForObservation(row);
+    const lp = Number.parseInt(logRow?.dekodetas_paketes ?? "", 10);
+    const packetCount = Number.isFinite(lp)
+      ? lp
+      : packetCountFromObservation(row);
     const tr = document.createElement("tr");
     tr.innerHTML = `
       <td>${dateText(observationValue(row, ["start", "start_time"]))}</td>
       <td class="sat-cell">${escapeHtml(satelliteFromObservation(row))}</td>
       <td>${escapeHtml(observationValue(row, ["norad_cat_id", "norad"], "—"))}</td>
       <td>${observationId ? `<a href="https://network.satnogs.org/observations/${encodeURIComponent(observationId)}/" target="_blank" rel="noopener">${escapeHtml(observationId)}</a>` : "—"}</td>
-      <td>—</td>
-      <td>—</td>
-      <td>—</td>
-      <td>${
-        packetCountFromObservation(row) === null
-          ? "—"
-          : escapeHtml(
-              packetCountFromObservation(row)
-            )
-      }</td>`;
+      <td>${escapeHtml(logRow?.signal || "—")}</td>
+      <td>${escapeHtml(logRow?.noise || "—")}</td>
+      <td>${escapeHtml(logRow?.["SNR_burst(P95)"] || "—")}</td>
+      <td>${packetCount === null ? "—" : escapeHtml(packetCount)}</td>`;
     tbody.append(tr);
   }
 }

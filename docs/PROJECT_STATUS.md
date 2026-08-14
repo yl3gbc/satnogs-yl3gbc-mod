@@ -16,4 +16,23 @@ Pabeigti MONITOR ALFA punkti 1–5.
 - Valodu izvēlne paplašināta līdz 10 valodām.
 - Novērojumu statusi tiek lokalizēti.
 - Angļu valoda noteikta kā noklusējuma valoda.
-- Nākamais darbs: 6. punkts — SNR / RF / PAKETES / STATUSS / ELEVĀCIJA grafiki.
+
+## 2026-08-14 — 6. punkts — grafiki un dienas žurnāls
+
+- STATUSS grafiks darbojas un ir pārbaudīts.
+- PAKETES grafiks darbojas un ir pārbaudīts.
+- ELEVĀCIJAS grafiks darbojas no SatNOGS max_altitude datiem.
+- SNR grafiks darbojas no izvēles dienas žurnāla SNR P95 datiem.
+- RF grafiks pievienots: SIGNĀLS un TROKSNIS.
+- Dienas lokālais žurnāls ir izvēles papildinājums, nevis obligāta MONITOR daļa.
+- Bez dienas žurnāla MONITOR turpina izmantot SatNOGS Network/API datus.
+- Pievienots /api/signal-log un sasaistīšana pēc Observation ID.
+- Izlabota SIGNAL/SNR kartīšu izvēles loģika: netiek izmantots nākotnes rows[0].
+- Kartītes izvēlas jaunāko pabeigto novērojumu ar dienas žurnāla ierakstu.
+- Ja žurnāla ieraksta nav, tiek izmantots jaunākais pabeigtais novērojums.
+- Station2729 pārbaudīts: dienas žurnāls ir ieslēgts, pieejams un dod reālus datus.
+- Publiskais MONITOR pārbaudīts arī bez lokālā dienas žurnāla.
+- Tabulā pievienoti SIGNĀLS / TROKSNIS / SNR P95 / PAKETES dati.
+- Dienas žurnāla IESLĒGTS/ATSLĒGTS statuss pieejams visās 10 valodās.
+- 6. punkts: DAĻĒJI PABEIGTS.
+- Atlicis: RF grafika publiskā pārbaude.

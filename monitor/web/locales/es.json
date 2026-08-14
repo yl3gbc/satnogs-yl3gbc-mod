@@ -126,5 +126,6 @@
   "status_unknown": "UNKNOWN",
   "status_failed": "FAILED",
   "station_clock_date": "FECHA DE LA ESTACIÓN",
-  "station_clock_time": "HORA DE LA ESTACIÓN"
+  "station_clock_time": "HORA DE LA ESTACIÓN",
+  "local_log_on": "Registro diario local: ACTIVADO"
 }

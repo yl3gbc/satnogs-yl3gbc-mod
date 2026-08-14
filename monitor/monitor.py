@@ -42,6 +42,13 @@ IMAGE_DIR = Path(
     os.environ.get("SATNOGS_MONITOR_IMAGE_DIR", "/mnt/satnogs-iq/images")
 ).resolve()
 DEFAULT_STATION_ID = os.environ.get("SATNOGS_MONITOR_STATION_ID", "2729")
+SIGNAL_LOG_DIR = Path(os.environ.get(
+    "SATNOGS_MONITOR_SIGNAL_LOG_DIR",
+    str(STATION_ROOT / "logs"),
+)).resolve()
+SIGNAL_LOG_ALLOWED = os.environ.get(
+    "SATNOGS_MONITOR_SIGNAL_LOG", "0"
+).strip().lower() in {"1", "true", "yes", "on"}
 LISTEN_HOST = os.environ.get("SATNOGS_MONITOR_HOST", "0.0.0.0")
 LISTEN_PORT = int(os.environ.get("SATNOGS_MONITOR_PORT", "8080"))
 NETWORK_BASE = "https://network.satnogs.org"
@@ -164,6 +171,29 @@ def system_info() -> dict[str, object]:
     }
 
 
+def read_signal_log_rows(limit=200):
+    if not SIGNAL_LOG_ALLOWED or not SIGNAL_LOG_DIR.is_dir():
+        return []
+    rows=[]
+    for path in sorted(SIGNAL_LOG_DIR.glob("signal-*.txt")):
+        try:
+            lines=path.read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            continue
+        for line in lines:
+            parts=[x.strip() for x in line.split(" | ")]
+            if len(parts) < 2:
+                continue
+            fields={"time": parts[0]}
+            for item in parts[1:]:
+                item=item.replace("≈","=",1)
+                if "=" in item:
+                    key,value=item.split("=",1)
+                    fields[key.strip()]=value.strip()
+            rows.append(fields)
+    return rows[-limit:]
+
+
 def local_payload() -> dict[str, object]:
     """Return local system/runtime status only.
 
@@ -174,7 +204,8 @@ def local_payload() -> dict[str, object]:
     return {
         "generated_at": utc_now(),
         "default_station_id": DEFAULT_STATION_ID,
-        "local_signal_log_enabled": False,
+        "local_signal_log_enabled": SIGNAL_LOG_ALLOWED,
+        "local_signal_log_available": SIGNAL_LOG_DIR.is_dir(),
         "paths": {
             "station_root": str(STATION_ROOT),
             "manifest_available": MANIFEST_PATH.is_file(),
@@ -588,6 +619,13 @@ class MonitorHandler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         if parsed.path == "/api/local":
             self.send_json(local_payload())
+            return
+        if parsed.path == "/api/signal-log":
+            self.send_json({
+                "enabled": SIGNAL_LOG_ALLOWED,
+                "available": SIGNAL_LOG_DIR.is_dir(),
+                "rows": read_signal_log_rows(200),
+            })
             return
         if parsed.path == "/api/station":
             station_id = parse_qs(parsed.query).get("id", [""])[0].strip()

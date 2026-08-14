@@ -126,5 +126,6 @@
   "status_unknown": "НЕИЗВЕСТНО",
   "status_failed": "ОШИБКА",
   "station_clock_date": "ДАТА СТАНЦИИ",
-  "station_clock_time": "ВРЕМЯ СТАНЦИИ"
+  "station_clock_time": "ВРЕМЯ СТАНЦИИ",
+  "local_log_on": "Локальный дневной журнал: ВКЛЮЧЁН"
 }

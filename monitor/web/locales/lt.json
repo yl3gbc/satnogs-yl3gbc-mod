@@ -126,5 +126,6 @@
   "status_unknown": "NEŽINOMAS",
   "status_failed": "NEPAVYKO",
   "station_clock_date": "STOTIES DATA",
-  "station_clock_time": "STOTIES LAIKAS"
+  "station_clock_time": "STOTIES LAIKAS",
+  "local_log_on": "Vietinis dienos žurnalas: ĮJUNGTAS"
 }

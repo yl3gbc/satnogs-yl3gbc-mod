@@ -126,5 +126,6 @@
   "status_unknown": "НЕВІДОМО",
   "status_failed": "НЕВДАЛО",
   "station_clock_date": "ДАТА СТАНЦІЇ",
-  "station_clock_time": "ЧАС СТАНЦІЇ"
+  "station_clock_time": "ЧАС СТАНЦІЇ",
+  "local_log_on": "Локальний денний журнал: УВІМКНЕНО"
 }

@@ -126,5 +126,6 @@
   "status_unknown": "UNKNOWN",
   "status_failed": "FAILED",
   "station_clock_date": "STATION DATE",
-  "station_clock_time": "STATION TIME"
+  "station_clock_time": "STATION TIME",
+  "local_log_on": "Local daily log: ENABLED"
 }

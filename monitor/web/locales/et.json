@@ -126,5 +126,6 @@
   "status_unknown": "TEADMATA",
   "status_failed": "EBAÕNNESTUS",
   "station_clock_date": "JAAMA KUUPÄEV",
-  "station_clock_time": "JAAMA AEG"
+  "station_clock_time": "JAAMA AEG",
+  "local_log_on": "Kohalik päevane logi: SISSE LÜLITATUD"
 }
