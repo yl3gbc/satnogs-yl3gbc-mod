@@ -17,7 +17,7 @@ import os
 import re
 import shutil
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -57,6 +57,7 @@ REMOTE_CACHE: dict[str, tuple[float, object]] = {}
 REMOTE_CACHE_LOCK = Lock()
 LAST_GOOD_OBSERVATIONS: dict[str, list[dict[str, object]]] = {}
 LAST_GOOD_LOCK = Lock()
+OBSERVATIONS_API_BLOCKED = False
 
 
 def utc_now() -> str:
@@ -351,29 +352,92 @@ def enrich_transmitters(rows):
 
 
 def fetch_today_observations(station_id: str):
+    global OBSERVATIONS_API_BLOCKED
+
+    if OBSERVATIONS_API_BLOCKED:
+        return []
+
     today = datetime.now(timezone.utc).date()
     tomorrow = today.fromordinal(today.toordinal() + 1)
-
     params = {
         "ground_station": station_id,
         "start__gte": today.isoformat() + "T00:00:00Z",
         "start__lt": tomorrow.isoformat() + "T00:00:00Z",
     }
+    url = NETWORK_BASE + "/api/observations/?" + urlencode(params)
 
-    url = (
-        NETWORK_BASE
-        + "/api/observations/?"
-        + urlencode(params)
-    )
+    try:
+        payload = cached_json(url, 300)
+    except HTTPError as error:
+        if error.code == 429:
+            OBSERVATIONS_API_BLOCKED = True
+            print("Observations API BLOĶĒTS pēc HTTP 429", flush=True)
+            return []
+        raise
 
-    rows = normalize_collection(
-        cached_json(url, 300)
-    )
-    rows.sort(
-        key=lambda x: str(x.get("start", "")),
-        reverse=True,
-    )
+    rows = normalize_collection(payload)
+    rows.sort(key=lambda x: str(x.get("start", "")), reverse=True)
     return rows
+
+def orbit_look(tle1, tle2, lat, lon, alt=0):
+    import math, sys
+    src=str(APP_DIR / "orbit-src" / "python-sgp4")
+    if src not in sys.path:
+        sys.path.insert(0, src)
+    from sgp4.api import Satrec, jday
+    now=datetime.now(timezone.utc)
+    sat=Satrec.twoline2rv(str(tle1), str(tle2))
+    jd,fr=jday(now.year,now.month,now.day,now.hour,now.minute,
+               now.second+now.microsecond/1e6)
+    err,r,_=sat.sgp4(jd,fr)
+    if err:
+        raise ValueError(f"SGP4 error {err}")
+    T=(jd+fr-2451545.0)/36525.0
+    g=(67310.54841+(876600*3600+8640184.812866)*T+
+       .093104*T*T-6.2e-6*T*T*T)*math.pi/43200
+    c,ss=math.cos(g),math.sin(g)
+    x,y,z=c*r[0]+ss*r[1],-ss*r[0]+c*r[1],r[2]
+    la,lo=math.radians(float(lat)),math.radians(float(lon))
+    a,f=6378.137,1/298.257223563; e2=f*(2-f)
+    N=a/math.sqrt(1-e2*math.sin(la)**2)
+    sx=(N+float(alt)/1000)*math.cos(la)*math.cos(lo)
+    sy=(N+float(alt)/1000)*math.cos(la)*math.sin(lo)
+    sz=(N*(1-e2)+float(alt)/1000)*math.sin(la)
+    dx,dy,dz=x-sx,y-sy,z-sz
+    E=-math.sin(lo)*dx+math.cos(lo)*dy
+    No=-math.sin(la)*math.cos(lo)*dx-math.sin(la)*math.sin(lo)*dy+math.cos(la)*dz
+    U=math.cos(la)*math.cos(lo)*dx+math.cos(la)*math.sin(lo)*dy+math.sin(la)*dz
+    return {"time":utc_now(),"azimuth":round(math.degrees(math.atan2(E,No))%360,2),
+            "elevation":round(math.degrees(math.atan2(U,math.hypot(E,No))),2)}
+
+
+def station_timezone(station):
+    import math
+    if not station:
+        return None
+    try:
+        lat=float(station.get("lat"))
+        lon=float(station.get("lng"))
+    except (TypeError, ValueError):
+        return None
+    tab=Path("/usr/share/zoneinfo/zone1970.tab")
+    if not tab.is_file():
+        return None
+    def one(v,n):
+        sign=-1 if v[0]=="-" else 1; x=v[1:]
+        d=int(x[:n]); m=int(x[n:n+2])
+        sec=int(x[n+2:]) if len(x)>n+2 else 0
+        return sign*(d+m/60+sec/3600)
+    def pair(v):
+        i=next(i for i,c in enumerate(v[1:],1) if c in "+-")
+        return one(v[:i],2),one(v[i:],3)
+    best=None; dist=float("inf")
+    for line in tab.read_text().splitlines():
+        if not line or line.startswith("#"): continue
+        q=line.split("\t"); a,b=pair(q[1])
+        d=(a-lat)**2+((b-lon)*math.cos(math.radians(lat)))**2
+        if d<dist: dist=d; best=q[2]
+    return best
 
 
 def fetch_station(station_id: str) -> dict[str, object]:
@@ -408,6 +472,12 @@ def fetch_station(station_id: str) -> dict[str, object]:
             if str(row.get("id", row.get("station_id", ""))) == station_id
         ),
         station_rows[0] if station_rows else None,
+    )
+
+    first_observation = None
+    observations_total = (
+        station.get("observations")
+        if station else None
     )
 
     today_observations = []
@@ -466,6 +536,9 @@ def fetch_station(station_id: str) -> dict[str, object]:
         "generated_at": utc_now(),
         "station_id": station_id,
         "station": station,
+        "station_timezone": station_timezone(station),
+        "first_observation": first_observation,
+        "observations_total": observations_total,
         "observations": observations,
         "today_observations": today_observations,
         "jobs": jobs,
@@ -524,6 +597,23 @@ class MonitorHandler(BaseHTTPRequestHandler):
                 self.send_json({"error": str(error)}, HTTPStatus.BAD_REQUEST)
             except RuntimeError as error:
                 self.send_json({"error": str(error)}, HTTPStatus.BAD_GATEWAY)
+            return
+        if parsed.path == "/api/orbit":
+            q = parse_qs(parsed.query)
+            try:
+                result = orbit_look(
+                    q.get("tle1", [""])[0],
+                    q.get("tle2", [""])[0],
+                    float(q.get("lat", [""])[0]),
+                    float(q.get("lon", [""])[0]),
+                    float(q.get("alt", ["0"])[0]),
+                )
+                self.send_json(result)
+            except (ValueError, TypeError) as error:
+                self.send_json(
+                    {"error": str(error)},
+                    HTTPStatus.BAD_REQUEST
+                )
             return
         if parsed.path == "/api/health":
             self.send_json({"status": "ok", "time": utc_now()})

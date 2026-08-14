@@ -59,3 +59,21 @@ Monitors neizmanto SDR/USB ierīces, nevada Docker, nemaina SatNOGS konfigurāci
 
 ---
 YL3GBC — Arnis Armans, Latvija.
+
+## ALFA pašreizējais stāvoklis
+
+Pabeigti izstrādes punkti 1–5.
+
+Monitors atbalsta saglabātas/pagaidu stacijas, maināmu
+noklusējuma staciju, aktīvo pārlidojumu, SGP4 pozīciju,
+AOS/LOS atskaiti, stacijas laika zonu un 10 valodas.
+
+Noklusējuma valoda jaunam lietotājam ir angļu (EN).
+
+Publiska testa versija:
+https://api.ylff.id.lv/monitors/
+
+Publiskā VPS instance nav savienota ar lokālo YL3GBC
+SatNOGS staciju.
+
+Nākamais ALFA darbs: 6. punkta grafiki.

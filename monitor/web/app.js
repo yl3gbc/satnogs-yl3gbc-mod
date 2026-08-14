@@ -579,8 +579,8 @@ function selectChartMode(mode) {
 
 
 const LANGUAGE_LOCALES = {
-  lv:"lv-LV", lt:"lt-LT", et:"et-EE", en:"en-GB",
-  pl:"pl-PL", it:"it-IT", ru:"ru-RU",
+  lv:"lv-LV", lt:"lt-LT", et:"et-EE", uk:"uk-UA", en:"en-GB",
+  pl:"pl-PL", it:"it-IT", es:"es-ES", el:"el-GR", ru:"ru-RU",
 };
 
 function formatTranslation(text, values = {}) {
@@ -689,9 +689,18 @@ function bytesText(value) {
   return `${current.toFixed(index > 1 ? 1 : 0)} ${units[index]}`;
 }
 
+function statusText(value) {
+  const raw=String(value || "unknown").trim().toLowerCase();
+  const known=["future","online","offline","good","bad","unknown","failed"];
+  if (!known.includes(raw)) return String(value || t("status_unknown"));
+  return t(`status_${raw}`);
+}
+
 function frequencyText(value) {
+  if (value === null || value === undefined || value === "") return "—";
   if (!Number.isFinite(Number(value))) return "—";
   const hz = Number(value);
+  if (hz <= 0) return "—";
   if (hz >= 1e9) return `${(hz / 1e9).toFixed(6)} GHz`;
   if (hz >= 1e6) return `${(hz / 1e6).toFixed(4)} MHz`;
   if (hz >= 1e3) return `${(hz / 1e3).toFixed(1)} kHz`;
@@ -804,16 +813,50 @@ function updateClock() {
   if (el("local-zone")) {
     el("local-zone").textContent = zone;
   }
+
+  const stationZone=state.remote?.station_timezone;
+  const block=el("station-time-block");
+  if (block && stationZone) {
+    try {
+      const parts=new Intl.DateTimeFormat("en-CA",{
+        timeZone:stationZone,year:"numeric",month:"2-digit",
+        day:"2-digit",hour:"2-digit",minute:"2-digit",
+        second:"2-digit",hourCycle:"h23"
+      }).formatToParts(now);
+      const v=Object.fromEntries(parts.map(x=>[x.type,x.value]));
+      const sd=`${v.year}-${v.month}-${v.day}`;
+      const st=`${v.hour}:${v.minute}:${v.second}`;
+      const same=sd===localDate && st===localTime;
+      block.hidden=same;
+      el("station-date-clock").textContent=sd;
+      el("station-clock").textContent=st;
+      el("station-zone").textContent=stationZone;
+    } catch (_) { block.hidden=true; }
+  } else if (block) {
+    block.hidden=true;
+  }
+}
+
+function monitorDefaultStation(fallback="2729") {
+  const saved=localStorage.getItem("yl3gbc-monitor-default-station");
+  return /^\d+$/.test(saved || "") ? saved : String(fallback);
 }
 
 function loadSavedStations(defaultId) {
-  let saved = [];
+  let saved=[];
   try {
-    const value = JSON.parse(localStorage.getItem("yl3gbc-monitor-stations") || "[]");
-    if (Array.isArray(value)) saved = value.map(String).filter((id) => /^\d+$/.test(id));
-  } catch (_) { saved = []; }
-  state.stationId = defaultId;
-  state.saved = [...new Set([defaultId, ...saved])].slice(0, 12);
+    const value=JSON.parse(
+      localStorage.getItem("yl3gbc-monitor-stations") || "[]"
+    );
+    if (Array.isArray(value))
+      saved=value.map(String).filter(id => /^\d+$/.test(id));
+  } catch (_) { saved=[]; }
+
+  state.defaultStationId=monitorDefaultStation(defaultId);
+  state.stationId=state.defaultStationId;
+  state.saved=[
+    ...new Set([state.defaultStationId,...saved])
+  ].slice(0,12);
   renderSavedStations();
 }
 
@@ -823,9 +866,31 @@ function saveStationId(stationId) {
   renderSavedStations();
 }
 
+function removeStationId(stationId) {
+  const def=String(state.defaultStationId || monitorDefaultStation(state.local?.default_station_id || "2729"));
+  stationId=String(stationId);
+  if (stationId === def) return;
+  state.saved=state.saved.filter(id => String(id) !== stationId);
+  localStorage.setItem("yl3gbc-monitor-stations",JSON.stringify(state.saved));
+  localStorage.removeItem(`yl3gbc-monitor-pass-${stationId}`);
+  renderSavedStations();
+  if (String(state.stationId) === stationId) selectStation(def);
+}
+
+function setDefaultStationId(stationId) {
+  stationId=String(stationId);
+  if (!/^\d+$/.test(stationId)) return;
+  state.defaultStationId=stationId;
+  localStorage.setItem("yl3gbc-monitor-default-station",stationId);
+  state.saved=[...new Set([stationId,...state.saved])].slice(0,12);
+  localStorage.setItem("yl3gbc-monitor-stations",JSON.stringify(state.saved));
+  renderSavedStations();
+  updateStationTypeUI();
+}
+
 function stationKind(id = state.stationId) {
   const current = String(id || "");
-  const def = String(state.local?.default_station_id || "2729");
+  const def = String(state.defaultStationId || monitorDefaultStation(state.local?.default_station_id || "2729"));
   if (current === def) return "default";
   if (state.saved.includes(current)) return "saved";
   return "temporary";
@@ -840,6 +905,7 @@ function updateStationTypeUI() {
   };
   el("station-type-badge").textContent = t(keys[kind]);
   el("save-station-button").hidden = kind !== "temporary";
+  el("set-default-button").hidden = kind === "default";
 }
 
 function renderSavedStations() {
@@ -850,9 +916,17 @@ function renderSavedStations() {
     const button = document.createElement("button");
     button.type = "button";
     button.className = `station-chip${stationId === state.stationId ? " active" : ""}`;
-    button.innerHTML = stationId === (state.local?.default_station_id || "2729")
-      ? `<small>${escapeHtml(t("my_station"))}</small>&nbsp; ${stationId}` : `${escapeHtml(t("station_short"))}&nbsp; ${stationId}`;
-    button.addEventListener("click", () => selectStation(stationId));
+    const isDefault = stationId === String(state.defaultStationId || monitorDefaultStation(state.local?.default_station_id || "2729"));
+    button.innerHTML = isDefault
+      ? `<small>${escapeHtml(t("my_station"))}</small>&nbsp; ${stationId}`
+      : `${escapeHtml(t("station_short"))}&nbsp; ${stationId} <span class="station-remove">×</span>`;
+    button.addEventListener("click", (event) => {
+      if (!isDefault && event.target.closest?.(".station-remove")) {
+        removeStationId(stationId);
+        return;
+      }
+      selectStation(stationId);
+    });
     holder.append(button);
   }
 }
@@ -964,6 +1038,75 @@ function rememberPass(stationId, row) {
   );
 }
 
+function orbitDuration(ms) {
+  const sec=Math.max(0,Math.floor(ms/1000));
+  const h=String(Math.floor(sec/3600)).padStart(2,"0");
+  const m=String(Math.floor((sec%3600)/60)).padStart(2,"0");
+  const ss=String(sec%60).padStart(2,"0");
+  return `${h}:${m}:${ss}`;
+}
+
+function setOrbitPass(pass, station) {
+  if (!pass) {
+    state.orbitPass=null;
+    el("pass-countdown").textContent="—";
+    el("az-now").textContent="—";
+    el("elev-now").textContent="—";
+    return;
+  }
+  state.orbitPass={
+    tle1:observationValue(pass,["tle1"],""),
+    tle2:observationValue(pass,["tle2"],""),
+    lat:stationValue(station,["lat","latitude"],""),
+    lon:stationValue(station,["lng","lon","longitude"],""),
+    alt:stationValue(station,["altitude","elevation","alt"],0),
+    start:new Date(observationValue(pass,["start","start_time"],"")).getTime(),
+    end:new Date(observationValue(pass,["end","end_time"],"")).getTime()
+  };
+}
+
+let orbitBusy=false;
+
+function updatePassCountdown() {
+  const p=state.orbitPass;
+  if (!p) return;
+  const now=Date.now();
+
+  if (now < p.start) {
+    el("pass-countdown").textContent=
+      `${t("aos_in")} ${orbitDuration(p.start-now)}`;
+    el("latest-state-badge").textContent=t("next");
+  } else if (now < p.end) {
+    el("pass-countdown").textContent=
+      `${t("los_in")} ${orbitDuration(p.end-now)}`;
+    el("latest-state-badge").textContent=t("status_online");
+    el("latest-meta").textContent=
+      `LOS ${new Date(p.end).toISOString().replace("T"," ").slice(0,19)} UTC`;
+  } else {
+    el("pass-countdown").textContent="—";
+    if (!p.finished) {
+      p.finished=true;
+      refreshAll();
+    }
+  }
+}
+
+async function updateOrbitLook() {
+  const p=state.orbitPass;
+  if (!p || orbitBusy || !p.tle1 || !p.tle2 || p.lat==="" || p.lon==="") return;
+  orbitBusy=true;
+  try {
+    const q=new URLSearchParams({
+      tle1:p.tle1,tle2:p.tle2,lat:p.lat,lon:p.lon,alt:p.alt
+    });
+    const o=await fetchJson(`/api/orbit?${q}`);
+    el("az-now").textContent=`${Number(o.azimuth).toFixed(2)}°`;
+    el("elev-now").textContent=`${Number(o.elevation).toFixed(2)}°`;
+  } catch (_) {
+    el("az-now").textContent="—"; el("elev-now").textContent="—";
+  } finally { orbitBusy=false; }
+}
+
 function renderRemote(payload) {
   state.remote = payload;
   const station = payload.station || {};
@@ -1001,20 +1144,13 @@ el("remote-date").textContent =
   `${String(utcNow.getUTCDate()).padStart(2,"0")}.` +
   `${String(utcNow.getUTCMonth()+1).padStart(2,"0")}.` +
   `${utcNow.getUTCFullYear()}`;
-const firstObsRow = el("remote-first-observation-row");
-if (String(payload.station_id) === "2729") {
-  el("remote-first-observation").textContent = "08.07.2022";
-  firstObsRow.style.display = "";
-} else {
-  firstObsRow.style.display = "none";
-}
-el("remote-observation-count").textContent = String(rows.length);
+el("remote-observation-count").textContent = String(jobRows.length);
 el("remote-observations-total").textContent = safeText(stationValue(station, ["observations"]));
 const knownPackets = rows.map(packetCountFromObservation).filter(v => v !== null);
 el("remote-packets-today").textContent =
   knownPackets.length ? String(knownPackets.reduce((a,b) => a+b, 0)) : "—";
   el("network-link").href = payload.public_url;
-  el("remote-state").textContent = status.toUpperCase();
+  el("remote-state").textContent = statusText(status);
   el("remote-state").className = `remote-state ${status.toLowerCase().includes("online") ? "online" : status.toLowerCase().includes("offline") ? "offline" : ""}`;
   el("remote-message").textContent = payload.partial_error ? t("partial_data") : "";
 
@@ -1046,6 +1182,9 @@ el("remote-packets-today").textContent =
   else if (next) rememberPass(payload.station_id, next);
 
   const pass = active || next;
+  setOrbitPass(pass, station);
+  updatePassCountdown();
+  updateOrbitLook();
 
   if (pass) {
     const id = observationValue(pass, ["id","observation_id"], "—");
@@ -1154,7 +1293,9 @@ function renderRemoteTable(rows) {
       <td>${escapeHtml(observationValue(row, ["norad_cat_id", "norad"], "—"))}</td>
       <td>${frequencyText(observationValue(row, ["frequency", "downlink_low"], null))}</td>
       <td>${escapeHtml(observationValue(row, ["mode", "transmitter_mode"], "—"))}</td>
-      <td>${escapeHtml(observationValue(row, ["status"], "—"))}</td>`;
+      <td>${escapeHtml(statusText(
+        observationValue(row, ["status"], "unknown")
+      ))}</td>`;
     tbody.append(tr);
   }
 }
@@ -1194,6 +1335,9 @@ el("save-station-button").addEventListener("click", () => {
   saveStationId(state.stationId);
   updateStationTypeUI();
 });
+el("set-default-button").addEventListener("click", () => {
+  setDefaultStationId(state.stationId);
+});
 el("local-filter").addEventListener("input", () => renderSelectedTable(state.selectedRows));
 for (const button of document.querySelectorAll("[data-layer]")) button.addEventListener("click", () => selectLayer(button.dataset.layer));
 for (const button of document.querySelectorAll("[data-lang]")) button.addEventListener("click", () => setLanguage(button.dataset.lang));
@@ -1217,9 +1361,11 @@ window.addEventListener(
 async function startMonitor() {
   updateClock();
   setInterval(updateClock, 1000);
+  setInterval(updatePassCountdown, 1000);
+  setInterval(updateOrbitLook, 5000);
 
   const savedLanguage =
-    localStorage.getItem("yl3gbc-monitor-language") || "lv";
+    localStorage.getItem("yl3gbc-monitor-language") || "en";
 
   await setLanguage(savedLanguage, false);
 

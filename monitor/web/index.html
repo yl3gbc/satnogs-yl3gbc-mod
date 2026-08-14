@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="lv">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -33,9 +33,12 @@
         <button class="lang-button" type="button" data-lang="lv" title="Latviešu">🇱🇻 <span>LV</span></button>
         <button class="lang-button" type="button" data-lang="lt" title="Lietuvių">🇱🇹 <span>LT</span></button>
         <button class="lang-button" type="button" data-lang="et" title="Eesti">🇪🇪 <span>EE</span></button>
+        <button class="lang-button" type="button" data-lang="uk" title="Українська">🇺🇦 <span>UA</span></button>
         <button class="lang-button" type="button" data-lang="en" title="English">🇬🇧 <span>EN</span></button>
         <button class="lang-button" type="button" data-lang="pl" title="Polski">🇵🇱 <span>PL</span></button>
         <button class="lang-button" type="button" data-lang="it" title="Italiano">🇮🇹 <span>IT</span></button>
+        <button class="lang-button" type="button" data-lang="es" title="Español">🇪🇸 <span>ES</span></button>
+        <button class="lang-button" type="button" data-lang="el" title="Ελληνικά">🇬🇷 <span>EL</span></button>
         <button class="lang-button" type="button" data-lang="ru" title="Русский">🇷🇺 <span>RU</span></button>
       </div>
 
@@ -56,6 +59,15 @@
           <strong id="local-clock">--:--:--</strong>
 
           <small id="local-zone">—</small>
+        </div>
+
+        <div class="time-block station-time-block"
+          id="station-time-block" hidden>
+          <span data-i18n="station_clock_date">STACIJAS DATUMS</span>
+          <strong id="station-date-clock">---- -- --</strong>
+          <span data-i18n="station_clock_time">STACIJAS LAIKS</span>
+          <strong id="station-clock">--:--:--</strong>
+          <small id="station-zone">—</small>
         </div>
       </div>
 
@@ -83,6 +95,8 @@
           <span id="station-type-badge" class="station-type-badge">—</span>
           <button id="save-station-button" class="secondary-button"
             type="button" data-i18n="save_station" hidden>Saglabāt staciju</button>
+          <button id="set-default-button" class="secondary-button"
+            type="button" data-i18n="set_default_station" hidden>Iestatīt kā noklusējuma</button>
         </div>
         <div class="saved-stations" id="saved-stations"
           aria-label="Saglabātās stacijas"></div>
@@ -104,6 +118,11 @@
           <strong class="metric-main satellite-name" id="latest-satellite">—</strong>
           <p id="latest-meta">— UTC</p>
           <p id="latest-details">NORAD — · novērojums —</p>
+          <div class="orbit-live">
+            <strong id="pass-countdown">—</strong>
+            <span><b data-i18n="az_now">AZ TAGAD</b> <em id="az-now">—</em></span>
+            <span><b data-i18n="elev_now">ELEV TAGAD</b> <em id="elev-now">—</em></span>
+          </div>
         </article>
         <article class="metric-card">
           <div class="metric-head"><span data-i18n="signal">SIGNĀLS</span><b>dB</b></div>
@@ -150,9 +169,8 @@
             <div><dt data-i18n="coordinates">Koordinātas</dt><dd id="remote-coordinates">—</dd></div>
             <div><dt data-i18n="qth_locator">QTH lokators</dt><dd id="remote-locator">—</dd></div>
             <div><dt data-i18n="client_version">Klienta versija</dt><dd id="remote-client">—</dd></div>
-            <div id="remote-first-observation-row"><dt data-i18n="first_satnogs_observation">Pirmais SatNOGS novērojums</dt><dd id="remote-first-observation">—</dd></div>
             <div><dt data-i18n="station_date">Datums</dt><dd id="remote-date">—</dd></div>
-            <div><dt data-i18n="observations_today">Novērojumi šodien</dt><dd id="remote-observation-count">—</dd></div>
+            <div><dt data-i18n="observations_today">Uzliktie uzdevumi</dt><dd id="remote-observation-count">—</dd></div>
             <div><dt data-i18n="observations_total">Novērojumi kopā</dt><dd id="remote-observations-total">—</dd></div>
             <div><dt data-i18n="packets_today">Dekodētās paketes šodien</dt><dd id="remote-packets-today">—</dd></div>
           </dl>
