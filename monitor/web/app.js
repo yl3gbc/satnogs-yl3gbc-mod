@@ -1339,9 +1339,9 @@ el("remote-packets-today").textContent =
     ).getTime();
     return bt - at;
   });
-  const latest =
+  const latestCompleted = completed[0] || null;
+  const latestSignal =
     completed.find(row => signalLogForObservation(row))
-    || completed[0]
     || null;
   const timed = jobRows.map(row => ({
     row,
@@ -1402,7 +1402,9 @@ el("remote-packets-today").textContent =
     el("latest-details").textContent="NORAD —";
   }
 
-  const logRow = latest ? signalLogForObservation(latest) : null;
+  const logRow = latestSignal
+    ? signalLogForObservation(latestSignal)
+    : null;
 
   if (logRow) {
     el("latest-signal").textContent = logRow.signal || "—";
@@ -1419,12 +1421,17 @@ el("remote-packets-today").textContent =
     el("latest-snr-range").textContent = t("artifacts_next");
   }
 
+  const packetLogRow = latestCompleted
+    ? signalLogForObservation(latestCompleted)
+    : null;
   const localPackets = Number.parseInt(
-    logRow?.dekodetas_paketes ?? "", 10
+    packetLogRow?.dekodetas_paketes ?? "", 10
   );
   const latestPacketCount = Number.isFinite(localPackets)
     ? localPackets
-    : (latest ? packetCountFromObservation(latest) : null);
+    : (latestCompleted
+      ? packetCountFromObservation(latestCompleted)
+      : null);
 
   el("latest-packets").textContent =
     latestPacketCount === null ? "—" : String(latestPacketCount);
@@ -1440,7 +1447,7 @@ el("remote-packets-today").textContent =
 
 function renderSelectedTable(rows) {
   const query = el("local-filter").value.trim().toLowerCase();
-  const filtered = rows.filter((row) => {
+  const filtered = completedObservationRows(rows).filter((row) => {
     if (!query) return true;
     const observationId = observationValue(row, ["id", "observation_id"], "");
     return [satelliteFromObservation(row), observationValue(row, ["norad_cat_id", "norad"], ""), observationId]
@@ -1474,13 +1481,14 @@ function renderSelectedTable(rows) {
 }
 
 function renderRemoteTable(rows) {
+  const completedRows = completedObservationRows(rows);
   const tbody = el("remote-table");
   tbody.replaceChildren();
-  if (!rows.length) {
+  if (!completedRows.length) {
     tbody.innerHTML = `<tr><td colspan="7" class="empty-row">${escapeHtml(t("no_public_observations"))}</td></tr>`;
     return;
   }
-  for (const row of rows.slice(0, 25)) {
+  for (const row of completedRows.slice(0, 25)) {
     const observationId = observationValue(row, ["id", "observation_id"], "");
     const tr = document.createElement("tr");
     tr.innerHTML = `
