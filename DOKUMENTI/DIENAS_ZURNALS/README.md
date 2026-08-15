@@ -3,7 +3,17 @@
 Neatkarīgs YL3GBC SatNOGS papildinājums.
 Tas nav obligāts MONITOR darbībai.
 
-Dokumentācija:
-- LV
-- EN
-- RU
+## Dokumentācija
+
+### LV
+- `LV/DIENAS_ZURNALS.md`
+- `LV/UZSTADISANA_STRADAJOSA_STACIJA.md`
+- `LV/UZSTADISANA_JAUNA_STACIJA.md`
+
+### EN
+- `EN/INSTALL_EXISTING_STATION.md`
+- `EN/INSTALL_NEW_STATION.md`
+
+### RU
+- `RU/USTANOVKA_RABOTAYUSCHAYA_STANCIYA.md`
+- `RU/USTANOVKA_NOVAYA_STANCIYA.md`

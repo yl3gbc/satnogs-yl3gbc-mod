@@ -1,9 +1,31 @@
 # MONITOR dokumentācija
 
-Šeit glabājas tikai 3 slāņu sistēmas dokumentācija.
-
+3 slāņi nav programmas versijas, bet vienas sistēmas darba vides:
 1. MONITOR — kas notiek tagad.
 2. TRACKER — kur satelīts iet un ko stacija uztver.
-3. ARHĪVS / VĒSTURE — kas notika agrāk.
+3. ARHĪVS / VĒSTURE — kas notika agrāk un kāds bija rezultāts.
 
-Darba plāns un izstrādes statuss paliek /docs.
+## LV
+- `LV/MONITOR_PAMATAPRAKSTS.md`
+- `LV/MONITOR_APRAKSTS.md`
+- `LV/MONITOR_ALFA_PILNAIS_APRAKSTS.md`
+- `LV/MONITOR_PILNAIS_APRAKSTS.md`
+- `LV/UZSTADISANA_STRADAJOSA_STACIJA.md`
+- `LV/UZSTADISANA_JAUNA_STACIJA.md`
+
+## EN
+- `EN/MONITOR_DESCRIPTION.md`
+- `EN/MONITOR_ALPHA_FULL_DESCRIPTION.md`
+- `EN/MONITOR_FULL_DESCRIPTION.md`
+- `EN/INSTALL_EXISTING_STATION.md`
+- `EN/INSTALL_NEW_STATION.md`
+
+## RU
+- `RU/MONITOR_OPISANIE.md`
+- `RU/MONITOR_ALPHA_POLNOE_OPISANIE.md`
+- `RU/MONITOR_POLNOE_OPISANIE.md`
+- `RU/USTANOVKA_RABOTAYUSCHAYA_STANCIYA.md`
+- `RU/USTANOVKA_NOVAYA_STANCIYA.md`
+
+1. slānis MONITOR ir PABEIGTS.
+Nākamais programmas darbs: TRACKER 11. punkts.

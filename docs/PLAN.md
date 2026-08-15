@@ -50,3 +50,39 @@
 42. Doplera līkne. 43. Observation salīdzināšana.
 44. Kalendārs un ilgtermiņa statistika.
 45. Plašāks WATERFALL / ARTIFACTS skats.
+
+## Dokumentācijas darbi
+
+### DIENAS ŽURNĀLS
+- [x] LV pamata apraksts.
+- [x] LV instalācija strādājošai stacijai.
+- [x] LV instalācija jaunai stacijai.
+- [x] EN abas instalācijas.
+- [x] RU abas instalācijas.
+- [x] Datu saglabāšana pirms sistēmas pārinstalēšanas.
+
+### MONITOR
+- [x] Pamatapraksts.
+- [x] Paskaidrots jēdziens "slānis".
+- [x] 1./2./3. slāņa nozīme.
+- [x] LV ALFA pilnais apraksts.
+- [x] LV visas sistēmas pilnais apraksts.
+- [x] EN ALFA un pilnais apraksts.
+- [x] RU ALFA pilnais apraksts.
+- [x] RU visas sistēmas pilnais apraksts.
+- [x] MONITOR instalācija strādājošai stacijai — LV/EN/RU.
+- [x] MONITOR instalācija jaunai stacijai — LV/EN/RU.
+- [x] Atjaunot MONITOR README ar visu dokumentu sarakstu.
+
+Dokumentācija nedrīkst mainīt darba punktu numerāciju.
+Nākamais programmas izstrādes darbs paliek 11. punkts — TRACKER.
+
+### MODERNIZĀCIJA
+- [x] LV pilnais modernizācijas apraksts.
+- [x] EN pilnais modernizācijas apraksts.
+- [x] RU pilnais modernizācijas apraksts.
+- [x] Artifacts API apraksts.
+- [x] MODERNIZACIJA README.
+- [x] Modernizācijas instalācija strādājošai stacijai — LV/EN/RU.
+- [x] Modernizācijas instalācija jaunai stacijai — LV/EN/RU.
+- [x] Atjaunot MODERNIZACIJA README ar abu instalāciju instrukcijām.
