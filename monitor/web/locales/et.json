@@ -127,5 +127,6 @@
   "status_failed": "EBAÕNNESTUS",
   "station_clock_date": "JAAMA KUUPÄEV",
   "station_clock_time": "JAAMA AEG",
-  "local_log_on": "Kohalik päevane logi: SISSE LÜLITATUD"
+  "local_log_on": "Kohalik päevane logi: SISSE LÜLITATUD",
+  "active_satellite": "AKTIIVNE SATELLIIT"
 }

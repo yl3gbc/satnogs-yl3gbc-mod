@@ -127,5 +127,6 @@
   "status_failed": "NEPAVYKO",
   "station_clock_date": "STOTIES DATA",
   "station_clock_time": "STOTIES LAIKAS",
-  "local_log_on": "Vietinis dienos žurnalas: ĮJUNGTAS"
+  "local_log_on": "Vietinis dienos žurnalas: ĮJUNGTAS",
+  "active_satellite": "AKTYVUS PALYDOVAS"
 }

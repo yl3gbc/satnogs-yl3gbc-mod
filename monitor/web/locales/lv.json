@@ -127,5 +127,6 @@
   "status_failed": "NEIZDEVĀS",
   "station_clock_date": "STACIJAS DATUMS",
   "station_clock_time": "STACIJAS LAIKS",
-  "local_log_on": "Dienas lokālais žurnāls: IESLĒGTS"
+  "local_log_on": "Dienas lokālais žurnāls: IESLĒGTS",
+  "active_satellite": "AKTĪVAIS SATELĪTS"
 }

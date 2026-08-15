@@ -127,5 +127,6 @@
   "status_failed": "FALLITO",
   "station_clock_date": "DATA STAZIONE",
   "station_clock_time": "ORA STAZIONE",
-  "local_log_on": "Registro giornaliero locale: ATTIVATO"
+  "local_log_on": "Registro giornaliero locale: ATTIVATO",
+  "active_satellite": "SATELLITE ATTIVO"
 }

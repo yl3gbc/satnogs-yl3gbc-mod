@@ -127,5 +127,6 @@
   "status_failed": "ОШИБКА",
   "station_clock_date": "ДАТА СТАНЦИИ",
   "station_clock_time": "ВРЕМЯ СТАНЦИИ",
-  "local_log_on": "Локальный дневной журнал: ВКЛЮЧЁН"
+  "local_log_on": "Локальный дневной журнал: ВКЛЮЧЁН",
+  "active_satellite": "АКТИВНЫЙ СПУТНИК"
 }

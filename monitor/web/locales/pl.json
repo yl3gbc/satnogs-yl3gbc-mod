@@ -127,5 +127,6 @@
   "status_failed": "NIEUDANY",
   "station_clock_date": "DATA STACJI",
   "station_clock_time": "CZAS STACJI",
-  "local_log_on": "Lokalny dziennik dzienny: WŁĄCZONY"
+  "local_log_on": "Lokalny dziennik dzienny: WŁĄCZONY",
+  "active_satellite": "AKTYWNY SATELITA"
 }

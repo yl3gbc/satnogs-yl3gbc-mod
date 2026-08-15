@@ -1369,6 +1369,10 @@ el("remote-packets-today").textContent =
   else if (next) rememberPass(payload.station_id, next);
 
   const pass = active || next;
+  const satelliteLabel = el("latest-satellite-label");
+  satelliteLabel.dataset.i18n =
+    active ? "active_satellite" : "next_satellite";
+  satelliteLabel.textContent = t(satelliteLabel.dataset.i18n);
   setOrbitPass(pass, station);
   updatePassCountdown();
   updateOrbitLook();
@@ -1402,8 +1406,8 @@ el("remote-packets-today").textContent =
     el("latest-details").textContent="NORAD —";
   }
 
-  const logRow = latestSignal
-    ? signalLogForObservation(latestSignal)
+  const logRow = active
+    ? signalLogForObservation(active)
     : null;
 
   if (logRow) {
@@ -1421,17 +1425,20 @@ el("remote-packets-today").textContent =
     el("latest-snr-range").textContent = t("artifacts_next");
   }
 
-  const packetLogRow = latestCompleted
-    ? signalLogForObservation(latestCompleted)
+  const packetLogRow = active
+    ? signalLogForObservation(active)
     : null;
   const localPackets = Number.parseInt(
     packetLogRow?.dekodetas_paketes ?? "", 10
   );
-  const latestPacketCount = Number.isFinite(localPackets)
-    ? localPackets
-    : (latestCompleted
-      ? packetCountFromObservation(latestCompleted)
-      : null);
+  const networkPackets = active
+    ? packetCountFromObservation(active)
+    : null;
+  const packetValues = [networkPackets, localPackets]
+    .filter(value => Number.isFinite(value));
+  const latestPacketCount = packetValues.length
+    ? Math.max(...packetValues)
+    : null;
 
   el("latest-packets").textContent =
     latestPacketCount === null ? "—" : String(latestPacketCount);
@@ -1463,9 +1470,12 @@ function renderSelectedTable(rows) {
     const observationId = observationValue(row, ["id", "observation_id"], "");
     const logRow = signalLogForObservation(row);
     const lp = Number.parseInt(logRow?.dekodetas_paketes ?? "", 10);
-    const packetCount = Number.isFinite(lp)
-      ? lp
-      : packetCountFromObservation(row);
+    const networkPackets = packetCountFromObservation(row);
+    const packetValues = [networkPackets, lp]
+      .filter(value => Number.isFinite(value));
+    const packetCount = packetValues.length
+      ? Math.max(...packetValues)
+      : null;
     const tr = document.createElement("tr");
     tr.innerHTML = `
       <td>${dateText(observationValue(row, ["start", "start_time"]))}</td>
