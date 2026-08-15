@@ -4,6 +4,21 @@
 
 # YL3GBC SatNOGS Client Modification
 
+<!-- STATUS-EN-START -->
+## Current project status
+- Layer 1 — MONITOR: **COMPLETED**.
+- Layer 2 — TRACKER: next development stage.
+- Layer 3 — ARCHIVE / HISTORY: planned.
+- 10 interface languages are supported.
+- The daily signal log is an independent optional add-on; MONITOR works without it.
+- Artifacts API is optional for BASIC operation and required only for functions using SatNOGS artifacts.
+
+## Authors and credits
+YL3GBC modification, integration, testing and documentation: **Arnis Armans — YL3GBC, Latvia**.
+The project also uses or integrates SatNOGS Client/Network/DB, gr-satellites, SatDump, SONIKS, R2cloud, sats-receiver, Launches, KENSAT, sstv2satno and usb2ogg.
+Original authorship and licences remain with the respective upstream projects. See `THIRD_PARTY_NOTICES.md`.
+<!-- STATUS-EN-END -->
+
 
 
 Private field-test modification maintained by **YL3GBC — Arnis Armans**.
@@ -308,6 +323,21 @@ This is an independently modified station configuration and is not an official S
 
 # YL3GBC SatNOGS klienta modifikācija
 
+<!-- STATUS-LV-START -->
+## Pašreizējais projekta stāvoklis
+- 1. slānis — MONITOR: **PABEIGTS**.
+- 2. slānis — TRACKER: nākamais izstrādes posms.
+- 3. slānis — ARHĪVS / VĒSTURE: plānots.
+- Interfeiss atbalsta 10 valodas.
+- Dienas signāla žurnāls ir neatkarīgs izvēles papildinājums; MONITOR darbojas arī bez tā.
+- Artifacts API BASIC darbībai nav obligāts; tas vajadzīgs funkcijām, kas izmanto SatNOGS artifacts.
+
+## Autori un izmantotie projekti
+YL3GBC modifikācija, integrācija, testēšana un dokumentācija: **Arnis Armans — YL3GBC, Latvija**.
+Projektā tiek izmantoti vai integrēti SatNOGS Client/Network/DB, gr-satellites, SatDump, SONIKS, R2cloud, sats-receiver, Launches, KENSAT, sstv2satno un usb2ogg.
+Sākotnējā autorība un licences paliek attiecīgajiem projektiem. Pilns saraksts: `THIRD_PARTY_NOTICES.md`.
+<!-- STATUS-LV-END -->
+
 
 
 Privāta lauka izmēģinājumu modifikācija, kuru uztur **YL3GBC — Arnis Armans**.
@@ -611,6 +641,21 @@ YL3GBC modifikācija, integrācija, lauka izmēģinājumi un dokumentācija:
 <a id="russian"></a>
 
 # Модификация клиента SatNOGS от YL3GBC
+
+<!-- STATUS-RU-START -->
+## Текущее состояние проекта
+- Слой 1 — MONITOR: **ЗАВЕРШЁН**.
+- Слой 2 — TRACKER: следующий этап разработки.
+- Слой 3 — АРХИВ / ИСТОРИЯ: запланирован.
+- Интерфейс поддерживает 10 языков.
+- Дневной журнал сигналов — независимое необязательное дополнение; MONITOR работает и без него.
+- Artifacts API не обязателен для BASIC-режима и нужен для функций, использующих SatNOGS artifacts.
+
+## Авторы и использованные проекты
+Модификация YL3GBC, интеграция, тестирование и документация: **Arnis Armans — YL3GBC, Latvia**.
+Используются или интегрируются SatNOGS Client/Network/DB, gr-satellites, SatDump, SONIKS, R2cloud, sats-receiver, Launches, KENSAT, sstv2satno и usb2ogg.
+Авторские права и лицензии исходных проектов сохраняются. Полный список: `THIRD_PARTY_NOTICES.md`.
+<!-- STATUS-RU-END -->
 
 Частная экспериментальная модификация, которую поддерживает **YL3GBC — Арнис Арманс**.
 

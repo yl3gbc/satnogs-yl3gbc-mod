@@ -24,3 +24,13 @@
 - Tabulā pieslēgti lokālie SIGNĀLS, TROKSNIS, SNR P95 un PAKETES dati.
 - Pievienots dienas žurnāla IESLĒGTS statuss visās 10 valodās.
 - 6. punkts vēl nav aizvērts: jāapstiprina RF publiskajā MONITOR un režīms bez žurnāla.
+
+## 2026-08-15
+- Pabeigts 1. slānis MONITOR.
+- Pārbaudīta automātiskā AOS/LOS pāreja bez refresh.
+- Salabota SIGNAL/SNR/PAKETES loģika un observation filtrēšana.
+- Izveidots PLAN.md 2. un 3. slānim.
+- 6. punkts pabeigts un 1. slānis MONITOR aizvērts.
+- Pārbaudīta automātiska NĀKAMAIS / AKTĪVAIS / LOS pāreja bez refresh.
+- Nākamajam satelītam vecie RF un pakešu dati vairs netiek rādīti.
+- Pakešu skaita loģika salabota un pārbaudīta ar reālu observation.

@@ -34,5 +34,13 @@ Pabeigti MONITOR ALFA punkti 1–5.
 - Publiskais MONITOR pārbaudīts arī bez lokālā dienas žurnāla.
 - Tabulā pievienoti SIGNĀLS / TROKSNIS / SNR P95 / PAKETES dati.
 - Dienas žurnāla IESLĒGTS/ATSLĒGTS statuss pieejams visās 10 valodās.
-- 6. punkts: DAĻĒJI PABEIGTS.
-- Atlicis: RF grafika publiskā pārbaude.
+- 6. punkts: PABEIGTS.
+- 1. slānis MONITOR: PABEIGTS.
+
+## 2026-08-15 — 1. slānis MONITOR pabeigts
+- MONITOR pamatfunkcionalitāte pabeigta un pārbaudīta.
+- Pārbaudīta NĀKAMAIS → AKTĪVAIS → LOS → NĀKAMAIS pāreja bez refresh.
+- Nākamajam satelītam netiek rādīti iepriekšējā observation SIGNAL/SNR/PAKETES dati.
+- Pakešu skaitam korekti izmantoti SatNOGS dati, ja tie pārsniedz lokālā žurnāla vērtību.
+- Publiskais MONITOR pēc Docker pārbūves pārbaudīts ar HTTP 200.
+- Nākamais darbs: 2. slānis TRACKER — 11. punkts.
