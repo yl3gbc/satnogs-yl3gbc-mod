@@ -128,5 +128,13 @@
   "station_clock_date": "STACIJAS DATUMS",
   "station_clock_time": "STACIJAS LAIKS",
   "local_log_on": "Dienas lokālais žurnāls: IESLĒGTS",
-  "active_satellite": "AKTĪVAIS SATELĪTS"
+  "active_satellite": "AKTĪVAIS SATELĪTS",
+  "tracker_mode_now": "TAGAD",
+  "tracker_mode_full_pass": "PILNS PĀRLIDOJUMS",
+  "tracker_elevation_curve": "ELEVĀCIJAS LĪKNE",
+  "tracker_pass_select": "PĀRLIDOJUMA IZVĒLE",
+  "tracker_scrubber": "PĀRLIDOJUMA LAIKS",
+  "tracker_waterfall": "WATERFALL",
+  "tracker_waterfall_waiting": "WATERFALL vēl nav pieejams",
+  "tracker_observation_control": "NOVĒROJUMA VADĪBA"
 }

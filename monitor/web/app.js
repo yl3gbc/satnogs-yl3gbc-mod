@@ -748,7 +748,7 @@ async function fetchLocale(lang) {
   if (state.localeCache[lang]) return state.localeCache[lang];
 
   const response = await fetch(
-    `/static/locales/${encodeURIComponent(lang)}.json?v=20260812-0040`,
+    `/static/locales/${encodeURIComponent(lang)}.json?v=20260816-0109`,
     { cache: "no-store" }
   );
 
@@ -1277,9 +1277,390 @@ async function updateOrbitLook() {
   } finally { orbitBusy=false; }
 }
 
+let trackerMap=null;
+let trackerGroup=null;
+let trackerBounds=null;
+let trackerPassPoints=[];
+let trackerLiveMarker=null;
+let trackerCoverageCircle=null;
+let trackerMode="full";
+let trackerStationLatLng=null;
+let trackerPassById=new Map();
+let trackerSelectedObsId="";
+let trackerSelectedStationId="";
+let trackerSelectedPass=null;
+function saveTrackerSelection(id,pass=null){
+  trackerSelectedObsId=String(id||"");
+  if(pass) trackerSelectedPass=pass;
+  if(!trackerSelectedStationId) return;
+  const k="satnogs_tracker_obs_"+trackerSelectedStationId;
+  const d=k+"_data";
+  try{
+    if(trackerSelectedObsId){
+      localStorage.setItem(k,trackerSelectedObsId);
+      if(pass) localStorage.setItem(d,JSON.stringify(pass));
+    }else{
+      trackerSelectedPass=null;
+      localStorage.removeItem(k); localStorage.removeItem(d);
+    }
+  }catch(e){}
+}
+function loadTrackerSelection(id){
+  const k="satnogs_tracker_obs_"+id;
+  try{
+    const raw=localStorage.getItem(k+"_data");
+    trackerSelectedPass=raw?JSON.parse(raw):null;
+    return localStorage.getItem(k)||"";
+  }catch(e){trackerSelectedPass=null;return ""}
+}
+let trackerScrubbing=false;
+let trackerCurrentStation=null;
+let trackerLoadSeq=0;
+let trackerCurrentObsId="";
+
+function setTrackerMode(mode){
+  if(!["now","full"].includes(mode)) return;
+  trackerMode=mode;
+  el("tracker-mode-now").classList.toggle("active",mode==="now");
+  el("tracker-mode-full").classList.toggle("active",mode==="full");
+  if(mode==="full" && trackerMap && trackerBounds)
+    trackerMap.fitBounds(trackerBounds,{padding:[55,55],maxZoom:5});
+  if(mode==="now"){trackerScrubbing=false;updateTrackerLive();}
+}
+
+function drawTrackerElevation(){
+  const svg=el("tracker-elevation-chart");
+  const pts=trackerPassPoints;
+  if(!svg || pts.length<2) return;
+  const t0=pts[0].epoch_ms;
+  const t1=pts.at(-1).epoch_ms;
+  const span=Math.max(1,t1-t0);
+  const xy=pts.map(p=>{
+    const x=((p.epoch_ms-t0)/span)*1000;
+    const e=Math.max(0,Math.min(90,Number(p.elevation)||0));
+    const y=210-(e/90)*190;
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  }).join(" ");
+  let grid="";
+  for(const deg of [0,30,60,90]){
+    const y=210-(deg/90)*190;
+    grid+=`<line class="tracker-elev-grid" x1="0" y1="${y}" x2="1000" y2="${y}"/>`;
+    grid+=`<text x="6" y="${y-4}" fill="currentColor" font-size="18">${deg}°</text>`;
+  }
+  svg.innerHTML=grid+
+    `<polyline class="tracker-elev-path" points="${xy}"/>`;
+}
+
+function updateTrackerElevationNow(){
+  if(trackerScrubbing) return;
+  const svg=el("tracker-elevation-chart"), pts=trackerPassPoints;
+  if(!svg || pts.length<2) return;
+  let dot=svg.querySelector(".tracker-elev-now");
+  const now=Date.now(), first=pts[0], last=pts.at(-1);
+  if(now<first.epoch_ms || now>last.epoch_ms){
+    if(dot) dot.remove();
+    el("tracker-elevation-value").textContent="—";
+    return;
+  }
+  let i=1;
+  while(i<pts.length && pts[i].epoch_ms<now) i++;
+  const a=pts[i-1], b=pts[Math.min(i,pts.length-1)];
+  const q=Math.max(0,Math.min(1,(now-a.epoch_ms)/
+    Math.max(1,b.epoch_ms-a.epoch_ms)));
+  const elev=Number(a.elevation)+(Number(b.elevation)-Number(a.elevation))*q;
+  const x=((now-first.epoch_ms)/(last.epoch_ms-first.epoch_ms))*1000;
+  const y=210-(Math.max(0,Math.min(90,elev))/90)*190;
+  if(!dot){
+    dot=document.createElementNS("http://www.w3.org/2000/svg","circle");
+    dot.setAttribute("class","tracker-elev-now");
+    dot.setAttribute("r","8");
+    svg.appendChild(dot);
+  }
+  dot.setAttribute("cx",x); dot.setAttribute("cy",y);
+  el("tracker-elevation-value").textContent=elev.toFixed(1)+"°";
+}
+
+function showTrackerScrub(q){
+  const pts=trackerPassPoints;
+  if(!pts.length || !trackerMap || !trackerGroup) return;
+  q=Math.max(0,Math.min(1,q));
+  const pos=q*(pts.length-1), i=Math.floor(pos);
+  const a=pts[i], b=pts[Math.min(i+1,pts.length-1)];
+  const f=pos-i;
+  const mix=k=>Number(a[k])+(Number(b[k])-Number(a[k]))*f;
+  const lat=mix("lat"), lon=mix("lon"), elev=mix("elevation");
+  const az=mix("azimuth"), h=mix("altitude_km");
+  const R=6371, radiusKm=h>0?R*Math.acos(R/(R+h)):0;
+  const ms=Number(a.epoch_ms)+(Number(b.epoch_ms)-Number(a.epoch_ms))*f;
+  if(!trackerLiveMarker){
+    const icon=L.divIcon({className:"tracker-live-icon",html:"🛰️",
+      iconSize:[32,32],iconAnchor:[16,16]});
+    trackerLiveMarker=L.marker([lat,lon],{icon}).addTo(trackerGroup);
+  } else trackerLiveMarker.setLatLng([lat,lon]);
+  if(!trackerCoverageCircle)
+    trackerCoverageCircle=L.circle([lat,lon],{radius:radiusKm*1000,
+      weight:2,fillOpacity:.08,interactive:false}).addTo(trackerGroup);
+  else {trackerCoverageCircle.setLatLng([lat,lon]);trackerCoverageCircle.setRadius(radiusKm*1000)}
+  el("tracker-az-now").textContent=az.toFixed(1)+"°";
+  el("tracker-elev-now").textContent=elev.toFixed(1)+"°";
+  el("tracker-elevation-value").textContent=elev.toFixed(1)+"°";
+  el("tracker-scrubber-time").textContent=new Date(ms).toISOString().slice(11,19)+" UTC";
+  el("tracker-time-progress").style.width=(q*100)+"%";
+  el("tracker-time-now").style.left=(q*100)+"%";
+  el("tracker-time-now").hidden=false;
+  const svg=el("tracker-elevation-chart");
+  let dot=svg?.querySelector(".tracker-elev-now");
+  if(svg && !dot){
+    dot=document.createElementNS("http://www.w3.org/2000/svg","circle");
+    dot.setAttribute("class","tracker-elev-now"); dot.setAttribute("r","8");
+    svg.appendChild(dot);
+  }
+  if(dot){dot.setAttribute("cx",q*1000);dot.setAttribute("cy",210-(elev/90)*190);}
+}
+
+function updateTrackerTimeline(){
+  if(trackerScrubbing) return;
+  const pts=trackerPassPoints;
+  if(!pts.length) return;
+  const aos=pts[0];
+  const los=pts.at(-1);
+  const maxp=pts.reduce((a,b)=>
+    Number(b.elevation)>Number(a.elevation)?b:a);
+  const utc=ms=>new Date(ms).toISOString().slice(11,19)+" UTC";
+  el("tracker-time-aos").textContent=utc(aos.epoch_ms);
+  el("tracker-time-max").textContent=utc(maxp.epoch_ms);
+  const maxq=(maxp.epoch_ms-aos.epoch_ms)/
+    Math.max(1,los.epoch_ms-aos.epoch_ms);
+  el("tracker-time-maxmark").style.left=(maxq*100)+"%";
+  el("tracker-time-los").textContent=utc(los.epoch_ms);
+
+  const now=Date.now();
+  const span=Math.max(1,los.epoch_ms-aos.epoch_ms);
+  const q=Math.max(0,Math.min(1,(now-aos.epoch_ms)/span));
+  el("tracker-time-progress").style.width=(q*100)+"%";
+  el("tracker-time-now").style.left=(q*100)+"%";
+  el("tracker-time-now").hidden=
+    now<aos.epoch_ms || now>los.epoch_ms;
+}
+
+function updateTrackerLive(){
+  if(trackerScrubbing) return;
+  if(trackerScrubbing) return;
+  if(!trackerMap || !trackerGroup || !trackerPassPoints.length) return;
+  const now=Date.now(), pts=trackerPassPoints;
+  if(now<pts[0].epoch_ms){
+    if(trackerMode==="now"){
+      const b=L.latLngBounds([[pts[0].lat,pts[0].lon]]);
+      if(trackerStationLatLng) b.extend(trackerStationLatLng);
+      trackerMap.fitBounds(b,{padding:[55,55],maxZoom:5});
+    }
+  }
+  if(now<pts[0].epoch_ms || now>pts.at(-1).epoch_ms){
+    if(now>pts.at(-1).epoch_ms && trackerMode==="now")
+      setTrackerMode("full");
+    if(trackerLiveMarker){trackerLiveMarker.remove();trackerLiveMarker=null}
+    if(trackerCoverageCircle){trackerCoverageCircle.remove();trackerCoverageCircle=null}
+    el("tracker-az-now").textContent="—";
+    el("tracker-elev-now").textContent="—";
+    return;
+  }
+  let i=1;
+  while(i<pts.length && pts[i].epoch_ms<now) i++;
+  const a=pts[Math.max(0,i-1)], b=pts[Math.min(i,pts.length-1)];
+  const d=Math.max(1,b.epoch_ms-a.epoch_ms);
+  const q=Math.max(0,Math.min(1,(now-a.epoch_ms)/d));
+  const az=Number(a.azimuth)+
+    (Number(b.azimuth)-Number(a.azimuth))*q;
+  const elev=Number(a.elevation)+
+    (Number(b.elevation)-Number(a.elevation))*q;
+  el("tracker-az-now").textContent=az.toFixed(1)+"°";
+  el("tracker-elev-now").textContent=elev.toFixed(1)+"°";
+  const lat=a.lat+(b.lat-a.lat)*q;
+  const lon=a.lon+(b.lon-a.lon)*q;
+  const h=Math.max(0,
+    Number(a.altitude_km||0)+
+    (Number(b.altitude_km||0)-Number(a.altitude_km||0))*q);
+  const R=6371;
+  const radiusKm=h>0 ? R*Math.acos(R/(R+h)) : 0;
+  if(!trackerLiveMarker){
+    const icon=L.divIcon({className:"tracker-live-icon",
+      html:"🛰️",iconSize:[32,32],iconAnchor:[16,16]});
+    trackerLiveMarker=L.marker([lat,lon],{icon}).addTo(trackerGroup);
+  } else trackerLiveMarker.setLatLng([lat,lon]);
+  if(!trackerCoverageCircle){
+    trackerCoverageCircle=L.circle([lat,lon],{
+      radius:radiusKm*1000,weight:2,fillOpacity:.08,interactive:false
+    }).addTo(trackerGroup);
+  }else{
+    trackerCoverageCircle.setLatLng([lat,lon]);
+    trackerCoverageCircle.setRadius(radiusKm*1000);
+  }
+  if(trackerMode==="now"){
+    const b=trackerCoverageCircle.getBounds();
+    if(trackerStationLatLng) b.extend(trackerStationLatLng);
+    trackerMap.fitBounds(b,{padding:[35,35],maxZoom:5,animate:false});
+  }
+}
+
+function renderTrackerJob(pass){
+  const set=(id,v)=>{const x=el(id);if(x)x.textContent=v};
+  const input=(id,v)=>{const x=el(id);if(x)x.value=v??""};
+  const utcLocal=v=>{
+    if(!v)return "";
+    const d=new Date(v);
+    return Number.isNaN(d.getTime())?"":d.toISOString().slice(0,19);
+  };
+  if(!pass){
+    set("tracker-job-status","—");
+    for(const id of ["station","transmitter","start","end","frequency"])
+      set("tracker-job-"+id,"—");
+    return;
+  }
+  const obs=observationValue(pass,["id","observation_id"],"—");
+  const start=observationValue(pass,["start","start_time"],"");
+  const end=observationValue(pass,["end","end_time"],"");
+  set("tracker-job-status",`OBS ${obs}`);
+  set("tracker-job-station",`STATION ${observationValue(pass,["ground_station"],"—")}`);
+  set("tracker-job-transmitter",`TX ${observationValue(pass,["transmitter","transmitter_uuid"],"—")}`);
+  set("tracker-job-start",`START ${start?new Date(start).toISOString().slice(0,19).replace("T"," ")+" UTC":"—"}`);
+  set("tracker-job-end",`END ${end?new Date(end).toISOString().slice(0,19).replace("T"," ")+" UTC":"—"}`);
+  const freq=observationValue(pass,["frequency","center_frequency"],"");
+  set("tracker-job-frequency",`FREQ ${frequencyText(freq||null)}`);
+  input("tracker-schedule-station",observationValue(pass,["ground_station"],""));
+  input("tracker-schedule-transmitter",observationValue(pass,["transmitter","transmitter_uuid"],""));
+  input("tracker-schedule-start",utcLocal(start));
+  input("tracker-schedule-end",utcLocal(end));
+  input("tracker-schedule-frequency",freq);
+  validateTrackerSchedule();
+  updateTrackerSchedulePreview();
+}
+
+async function loadTrackerPass(pass,station){
+  const loadSeq=++trackerLoadSeq;
+  renderTrackerJob(pass);
+  const empty=el("tracker-map-empty");
+  if(!pass){empty.hidden=false;return}
+  const start=new Date(observationValue(pass,["start","start_time"],"")).getTime();
+  const end=new Date(observationValue(pass,["end","end_time"],"")).getTime();
+  const q=new URLSearchParams({tle1:observationValue(pass,["tle1"],""),
+    tle2:observationValue(pass,["tle2"],""),lat:stationValue(station,["lat"],""),
+    lon:stationValue(station,["lng","lon"],""),alt:stationValue(station,["altitude"],0),
+    start_ms:start,end_ms:end,step:10});
+  try{
+    const o=await fetchJson(`/api/orbit-pass?${q}`);
+    if(loadSeq!==trackerLoadSeq) return;
+    const pts=o.points||[];
+    trackerPassPoints=pts;
+    drawTrackerElevation();
+    const stLat=Number(stationValue(station,["lat","latitude"],NaN));
+    const stLon=Number(stationValue(station,["lng","lon","longitude"],NaN));
+    trackerStationLatLng=
+      Number.isFinite(stLat)&&Number.isFinite(stLon)?[stLat,stLon]:null;
+    trackerLiveMarker=null;
+    trackerCoverageCircle=null;
+    if(!trackerMap){
+      trackerMap=L.map("tracker-map",{worldCopyJump:true});
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+        {maxZoom:19,noWrap:true,attribution:"© OpenStreetMap"}).addTo(trackerMap);
+    }
+    if(trackerGroup) trackerGroup.remove();
+    trackerGroup=L.layerGroup().addTo(trackerMap);
+    const route=pts.map(x=>[x.lat,x.lon]);
+    L.polyline(route,{weight:4}).addTo(trackerGroup);
+    const mark=(x,label,dir)=>L.circleMarker([x.lat,x.lon],{radius:7,weight:3})
+      .bindTooltip(label,{permanent:true,direction:dir}).addTo(trackerGroup);
+    const st={lat:+stationValue(station,["lat"],0),lon:+stationValue(station,["lng"],0)};
+    mark(st,"STACIJA","left"); mark(pts[0],"AOS","bottom");
+    mark(o.max,"MAX","right"); mark(pts.at(-1),"LOS","top");
+    trackerBounds=L.latLngBounds(route.concat([[st.lat,st.lon]]));
+    setTimeout(()=>{
+      trackerMap.invalidateSize();
+      trackerMap.fitBounds(trackerBounds,{padding:[55,55],maxZoom:5});
+    },100);
+    trackerCurrentObsId=String(
+      observationValue(pass,["id","observation_id"],""));
+    el("tracker-satellite").textContent=satelliteFromObservation(pass);
+    el("tracker-obs").textContent=`OBS ${observationValue(pass,["id","observation_id"],"—")}`;
+    el("tracker-aos").textContent=`AOS ${pts[0].time} · ${pts[0].elevation}°`;
+    el("tracker-max").textContent=`MAX ${o.max.time} · ${o.max.elevation}°`;
+    el("tracker-los").textContent=`LOS ${pts.at(-1).time} · ${pts.at(-1).elevation}°`;
+    empty.hidden=true;
+    updateTrackerLive();
+  }catch(e){
+    if(loadSeq!==trackerLoadSeq) return;
+    empty.textContent=String(e);empty.hidden=false;
+  }
+}
+
+async function updateTrackerWaterfall(){
+  const id=trackerCurrentObsId;
+  if(!id) return;
+  try{
+    const d=await fetchJson(`/api/waterfall-live-data?obs=${id}&rows=120&bins=256`);
+    if(id!==trackerCurrentObsId) return;
+    const canvas=el("tracker-waterfall-canvas"), empty=el("tracker-waterfall-empty");
+    const ctx=canvas.getContext("2d");
+    if(d.mode==="FINAL" && d.waterfall){
+      empty.hidden=true;
+      el("tracker-waterfall-status").textContent="FINAL";
+      el("tracker-waterfall-freq").textContent=`OBS ${id}`;
+      el("tracker-waterfall-rate").textContent="—"; el("tracker-waterfall-rows").textContent="—";
+      if(canvas.dataset.finalUrl===d.waterfall) return;
+      canvas.dataset.finalUrl=d.waterfall;
+      canvas.style.height="auto";
+      const im=new Image();
+      im.onload=()=>{if(id!==trackerCurrentObsId)return;canvas.width=im.naturalWidth;canvas.height=im.naturalHeight;ctx.drawImage(im,0,0)};
+      im.src=d.waterfall; return;
+    }
+    if(!d.live || !d.power?.length){empty.hidden=false;el("tracker-waterfall-status").textContent="WAITING";return}
+    delete canvas.dataset.finalUrl; empty.hidden=true;
+    canvas.style.height="320px";
+    const rows=d.power,h=rows.length,w=rows[0].length; canvas.width=w;canvas.height=h;
+    let lo=Infinity,hi=-Infinity; for(const r of rows)for(const v of r){if(v<lo)lo=v;if(v>hi)hi=v}
+    const img=ctx.createImageData(w,h),span=Math.max(1,hi-lo);
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){const q=Math.max(0,Math.min(1,(rows[y][x]-lo)/span)),i=(y*w+x)*4;img.data[i]=255*q;img.data[i+1]=255*Math.sqrt(q);img.data[i+2]=255*(1-q);img.data[i+3]=255}
+    ctx.putImageData(img,0,0); el("tracker-waterfall-status").textContent="LIVE";
+    el("tracker-waterfall-freq").textContent=(d.center_freq/1e6).toFixed(3)+" MHz";
+    el("tracker-waterfall-rate").textContent=(d.sample_rate/1000).toFixed(1)+" kHz"; el("tracker-waterfall-rows").textContent=rows.length+" rows";
+  }catch(e){}
+}
+
+function renderTrackerPassChoices(timed,pass){
+  const sel=el("tracker-pass-select");
+  if(!sel) return;
+  trackerPassById=new Map();
+  const rows=[...timed].sort((a,b)=>a.start-b.start);
+  const autoId=String(observationValue(
+    pass,["id","observation_id"],""));
+  const ids=new Set(rows.map(x=>String(observationValue(
+    x.row,["id","observation_id"],""))));
+  if(trackerSelectedObsId && !ids.has(trackerSelectedObsId))
+    saveTrackerSelection("");
+  const wanted=trackerSelectedObsId||autoId;
+  sel.innerHTML="";
+  for(const x of rows){
+    const id=String(observationValue(
+      x.row,["id","observation_id"],""));
+    if(!id) continue;
+    trackerPassById.set(id,x.row);
+    const o=document.createElement("option");
+    o.value=id;
+    const aos=new Date(x.start).toISOString().slice(11,19);
+    o.textContent=`${satelliteFromObservation(x.row)} · ${aos} UTC · OBS ${id}`;
+    sel.appendChild(o);
+    if(id===wanted) sel.value=id;
+  }
+}
+
 function renderRemote(payload) {
   state.remote = payload;
   const station = payload.station || {};
+  trackerCurrentStation=station;
+  const trackerStationId=String(payload.station_id||"");
+  if(trackerSelectedStationId!==trackerStationId){
+    trackerSelectedStationId=trackerStationId;
+    trackerSelectedObsId=loadTrackerSelection(trackerStationId);
+  }
   const rows = payload.observations || [];
   const jobRows = payload.jobs || payload.future_observations || [];
   state.selectedRows = rows;
@@ -1368,7 +1749,33 @@ el("remote-packets-today").textContent =
   if (active) rememberPass(payload.station_id, active);
   else if (next) rememberPass(payload.station_id, next);
 
+  if(active && !trackerSelectedObsId)
+    saveTrackerSelection(observationValue(
+      active,["id","observation_id"],""),active);
+
   const pass = active || next;
+  const trackerTimed=[...timed];
+  const trackerIds=new Set(trackerTimed.map(x=>String(
+    observationValue(x.row,["id","observation_id"],""))));
+  const addTrackerRow=row=>{
+    if(!row) return;
+    const id=String(observationValue(row,["id","observation_id"],""));
+    if(!id || trackerIds.has(id)) return;
+    const start=new Date(observationValue(row,["start","start_time"],"")).getTime();
+    const end=new Date(observationValue(row,["end","end_time"],"")).getTime();
+    if(Number.isFinite(start)&&Number.isFinite(end)){
+      trackerTimed.push({row,start,end}); trackerIds.add(id);
+    }
+  };
+  addTrackerRow(latestCompleted);
+  addTrackerRow(trackerSelectedPass);
+  if(trackerSelectedObsId)
+    addTrackerRow(rows.find(r=>String(observationValue(
+      r,["id","observation_id"],""))===trackerSelectedObsId));
+
+  renderTrackerPassChoices(trackerTimed,pass);
+  const trackerPass =
+    trackerPassById.get(trackerSelectedObsId) || pass;
   const satelliteLabel = el("latest-satellite-label");
   satelliteLabel.dataset.i18n =
     active ? "active_satellite" : "next_satellite";
@@ -1376,6 +1783,7 @@ el("remote-packets-today").textContent =
   setOrbitPass(pass, station);
   updatePassCountdown();
   updateOrbitLook();
+  loadTrackerPass(trackerPass, station);
 
   if (pass) {
     const id = observationValue(pass, ["id","observation_id"], "—");
@@ -1532,6 +1940,15 @@ function selectLayer(layer) {
     button.classList.toggle("active", button.dataset.layer === layer);
   }
   history.replaceState(null, "", `#${layer}`);
+  if(layer==="tracker" && trackerMap)
+    setTimeout(()=>{
+      trackerMap.invalidateSize();
+      if(trackerBounds)
+        setTimeout(()=>{
+      trackerMap.invalidateSize();
+      trackerMap.fitBounds(trackerBounds,{padding:[55,55],maxZoom:5});
+    },100);
+    },80);
 }
 
 async function refreshAll() {
@@ -1593,3 +2010,76 @@ async function startMonitor() {
 }
 
 startMonitor();
+
+
+const trackerScrubber=el("tracker-scrubber");
+if(trackerScrubber)
+  trackerScrubber.addEventListener("input",()=>{
+    trackerScrubbing=true;
+    showTrackerScrub(Number(trackerScrubber.value)/1000);
+  });
+
+function updateTrackerSchedulePreview(){
+  const start=el("tracker-schedule-start")?.value||"";
+  const end=el("tracker-schedule-end")?.value||"";
+  const payload={
+    start:start.replace("T"," "),
+    end:end.replace("T"," "),
+    ground_station:Number(el("tracker-schedule-station")?.value),
+    transmitter_uuid:(el("tracker-schedule-transmitter")?.value||"").trim()
+  };
+  const freq=Number(el("tracker-schedule-frequency")?.value);
+  if(freq>0) payload.center_frequency=freq;
+  const out=el("tracker-schedule-payload");
+  if(out) out.textContent=JSON.stringify([payload],null,2);
+  return payload;
+}
+
+function validateTrackerSchedule(){
+  const station=Number(el("tracker-schedule-station")?.value);
+  const tx=(el("tracker-schedule-transmitter")?.value||"").trim();
+  const start=el("tracker-schedule-start")?.value||"";
+  const end=el("tracker-schedule-end")?.value||"";
+  const freq=Number(el("tracker-schedule-frequency")?.value);
+  const a=Date.parse(start+"Z"), b=Date.parse(end+"Z");
+  const now=Date.now();
+  const ok=station>0 && tx && Number.isFinite(a) &&
+    Number.isFinite(b) && a>now && b>a && freq>0;
+  const status=el("tracker-job-status");
+  if(status) status.dataset.scheduleValid=ok?"1":"0";
+  const out=el("tracker-schedule-validity");
+  if(out) out.textContent=ok?"VALID":"INVALID";
+  return ok;
+}
+
+for(const id of ["tracker-schedule-station",
+  "tracker-schedule-transmitter","tracker-schedule-start",
+  "tracker-schedule-end","tracker-schedule-frequency"]){
+  el(id)?.addEventListener("input",()=>{validateTrackerSchedule();updateTrackerSchedulePreview();});
+}
+
+const trackerScheduleBtn=el("tracker-job-schedule");
+if(trackerScheduleBtn)
+  trackerScheduleBtn.addEventListener("click",()=>{
+    const form=el("tracker-schedule-form");
+    if(!form) return;
+    form.hidden=!form.hidden;
+  });
+
+const trackerPassSelect=el("tracker-pass-select");
+if(trackerPassSelect)
+  trackerPassSelect.addEventListener("change",()=>{
+    const id=trackerPassSelect.value;
+    const pass=trackerPassById.get(id);
+    if(!pass || !trackerCurrentStation) return;
+    saveTrackerSelection(id,pass);
+    loadTrackerPass(pass,trackerCurrentStation);
+  });
+
+const trackerModeNowBtn=el("tracker-mode-now");
+const trackerModeFullBtn=el("tracker-mode-full");
+if(trackerModeNowBtn)
+  trackerModeNowBtn.addEventListener("click",()=>setTrackerMode("now"));
+if(trackerModeFullBtn)
+  trackerModeFullBtn.addEventListener("click",()=>setTrackerMode("full"));
+setInterval(()=>{updateTrackerLive();updateTrackerTimeline();updateTrackerElevationNow();updateTrackerWaterfall();},1000);

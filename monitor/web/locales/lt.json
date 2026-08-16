@@ -128,5 +128,13 @@
   "station_clock_date": "STOTIES DATA",
   "station_clock_time": "STOTIES LAIKAS",
   "local_log_on": "Vietinis dienos žurnalas: ĮJUNGTAS",
-  "active_satellite": "AKTYVUS PALYDOVAS"
+  "active_satellite": "AKTYVUS PALYDOVAS",
+  "tracker_mode_now": "DABAR",
+  "tracker_mode_full_pass": "PILNAS PRASKRIDIMAS",
+  "tracker_elevation_curve": "ELEVACIJOS KREIVĖ",
+  "tracker_pass_select": "PRASKRIDIMO PASIRINKIMAS",
+  "tracker_scrubber": "PRASKRIDIMO LAIKAS",
+  "tracker_waterfall": "WATERFALL",
+  "tracker_waterfall_waiting": "WATERFALL dar nepasiekiamas",
+  "tracker_observation_control": "STEBĖJIMO VALDYMAS"
 }

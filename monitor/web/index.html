@@ -5,7 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <title>YL3GBC SatNOGS Monitor</title>
-  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/style.css?v=20260816-0125">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 </head>
 <body>
   <div class="aurora aurora-a"></div>
@@ -221,10 +225,143 @@
     </section>
 
     <section id="layer-tracker" class="app-layer" data-layer-panel="tracker" hidden>
-      <section class="panel layer-placeholder">
+      <section class="panel tracker-panel">
         <p class="section-kicker" data-i18n="layer_2">2. SLĀNIS</p>
         <h2>TRACKER</h2>
-        <p class="muted" data-i18n="tracker_description">Šeit būs detalizētais pārlidojuma trackeris, pasaules karte un waterfall.</p>
+        <div class="tracker-mode-switch">
+          <button id="tracker-mode-now" type="button" data-i18n="tracker_mode_now">TAGAD</button>
+          <button id="tracker-mode-full" type="button" class="active" data-i18n="tracker_mode_full_pass">PILNS PĀRLIDOJUMS</button>
+        </div>
+        <div class="tracker-pass-select">
+          <label for="tracker-pass-select"
+                 data-i18n="tracker_pass_select">
+            PĀRLIDOJUMA IZVĒLE
+          </label>
+          <select id="tracker-pass-select" autocomplete="off">
+            <option value="">—</option>
+          </select>
+        </div>
+
+        <div class="tracker-job-panel">
+          <div class="tracker-job-head">
+            <strong data-i18n="tracker_observation_control">
+              NOVĒROJUMA VADĪBA
+            </strong>
+            <span id="tracker-job-status">—</span>
+          </div>
+          <div class="tracker-job-data">
+            <span id="tracker-job-station">STATION —</span>
+            <span id="tracker-job-transmitter">TX —</span>
+            <span id="tracker-job-start">START —</span>
+            <span id="tracker-job-end">END —</span>
+            <span id="tracker-job-frequency">FREQ —</span>
+          </div>
+          <div class="tracker-job-actions">
+            <button id="tracker-job-schedule" type="button">SCHEDULE</button>
+            <button id="tracker-job-edit" type="button" disabled>EDIT</button>
+            <button id="tracker-job-cancel" type="button" disabled>CANCEL</button>
+          </div>
+          <div id="tracker-schedule-form" class="tracker-schedule-form" hidden>
+            <label>STATION
+              <input id="tracker-schedule-station" type="number">
+            </label>
+            <label>TRANSMITTER
+              <input id="tracker-schedule-transmitter" type="text">
+            </label>
+            <label>START UTC
+              <input id="tracker-schedule-start" type="datetime-local" step="1">
+            </label>
+            <label>END UTC
+              <input id="tracker-schedule-end" type="datetime-local" step="1">
+            </label>
+            <label>CENTER FREQ
+              <input id="tracker-schedule-frequency" type="number">
+            </label>
+            <button id="tracker-schedule-submit" type="button" disabled>
+              SEND TO SATNOGS
+            </button>
+            <span id="tracker-schedule-validity">—</span>
+            <pre id="tracker-schedule-payload">—</pre>
+          </div>
+        </div>
+
+        <div class="tracker-meta">
+          <strong id="tracker-satellite">—</strong>
+          <span id="tracker-obs">OBS —</span>
+          <span id="tracker-aos">AOS —</span>
+          <span id="tracker-max">MAX —</span>
+          <span id="tracker-los">LOS —</span>
+        </div>
+        <div class="tracker-look-panel">
+          <div class="tracker-look-item">
+            <span>AZ</span>
+            <strong id="tracker-az-now">—</strong>
+          </div>
+          <div class="tracker-look-item">
+            <span>ELEV</span>
+            <strong id="tracker-elev-now">—</strong>
+          </div>
+        </div>
+        <div id="tracker-timeline" class="tracker-timeline">
+          <div class="tracker-timepoint aos">
+            <strong>AOS</strong><span id="tracker-time-aos">—</span>
+          </div>
+          <div class="tracker-time-line">
+            <div id="tracker-time-progress"></div>
+            <div id="tracker-time-now" class="tracker-now-dot"></div>
+            <div id="tracker-time-maxmark" class="tracker-max-mark">
+              <strong>MAX</strong><span id="tracker-time-max">—</span>
+            </div>
+          </div>
+          <div class="tracker-timepoint los">
+            <strong>LOS</strong><span id="tracker-time-los">—</span>
+          </div>
+        </div>
+        <div class="tracker-scrubber">
+          <label for="tracker-scrubber"
+                 data-i18n="tracker_scrubber">
+            PĀRLIDOJUMA LAIKS
+          </label>
+          <input id="tracker-scrubber"
+                 type="range"
+                 min="0" max="1000"
+                 value="0" step="1">
+          <span id="tracker-scrubber-time">—</span>
+        </div>
+        <div class="tracker-elevation">
+          <div class="tracker-elevation-head">
+            <strong data-i18n="tracker_elevation_curve">
+              ELEVĀCIJAS LĪKNE
+            </strong>
+            <span id="tracker-elevation-value">—</span>
+          </div>
+          <svg id="tracker-elevation-chart"
+               viewBox="0 0 1000 220"
+               preserveAspectRatio="none">
+          </svg>
+        </div>
+        <div class="tracker-map-wrap">
+          <div id="tracker-map"></div>
+          <div id="tracker-map-empty" class="tracker-map-empty">—</div>
+        </div>
+
+        <div class="tracker-waterfall">
+          <div class="tracker-waterfall-head">
+            <strong data-i18n="tracker_waterfall">WATERFALL</strong>
+            <span id="tracker-waterfall-status">—</span>
+          </div>
+          <canvas id="tracker-waterfall-canvas"
+                  width="1024" height="320"></canvas>
+          <div class="tracker-waterfall-meta">
+            <span id="tracker-waterfall-freq">—</span>
+            <span id="tracker-waterfall-rate">—</span>
+            <span id="tracker-waterfall-rows">—</span>
+          </div>
+          <p id="tracker-waterfall-empty"
+             data-i18n="tracker_waterfall_waiting">
+            WATERFALL vēl nav pieejams
+          </p>
+        </div>
       </section>
     </section>
 
@@ -253,6 +390,6 @@
     <span data-i18n="read_only">Tikai lasīšanas režīms</span>
     <span class="alpha-version">ALFA versija 0.01</span>
   </footer>
-  <script src="/static/app.js?v=20260812-satcard3" defer></script>
+  <script src="/static/app.js?v=20260816-0125" defer></script>
 </body>
 </html>

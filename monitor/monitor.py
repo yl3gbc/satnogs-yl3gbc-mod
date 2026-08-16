@@ -14,6 +14,7 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 import mimetypes
 import os
+import subprocess
 import re
 import shutil
 import time
@@ -410,6 +411,75 @@ def fetch_today_observations(station_id: str):
     rows.sort(key=lambda x: str(x.get("start", "")), reverse=True)
     return rows
 
+def waterfall_live_status(obs_id: str):
+    obs_id=str(obs_id or "").strip()
+    if not obs_id.isdigit():
+        raise ValueError("Invalid observation ID")
+    cmd=[
+        "docker","exec","station2729_satnogs_client_1","sh","-c",
+        f'find /tmp/.satnogs/data -type f '
+        f'-name "receiving_waterfall_{obs_id}_*" '
+        f'-printf "%s %f\\n" 2>/dev/null | tail -1'
+    ]
+    r=subprocess.run(cmd,capture_output=True,text=True,timeout=4)
+    line=r.stdout.strip()
+    if not line:
+        return {"obs_id":obs_id,"live":False}
+    size,name=line.split(" ",1)
+    return {
+        "obs_id":obs_id,
+        "live":True,
+        "size":int(size),
+        "file":name,
+    }
+
+
+def waterfall_live_data(obs_id, rows=120, bins=256):
+    obs_id=str(obs_id or "").strip()
+    if not obs_id.isdigit():
+        raise ValueError("Invalid observation ID")
+    rows=max(10,min(int(rows),240))
+    bins=max(64,min(int(bins),512))
+    code=r"""
+import glob,json,os,sys,numpy as np
+obs,limit,bins=sys.argv[1],int(sys.argv[2]),int(sys.argv[3])
+fs=glob.glob(f"/tmp/.satnogs/data/receiving_waterfall_{obs}_*")
+if not fs: print(json.dumps({"obs_id":obs,"live":False})); raise SystemExit
+p=max(fs,key=os.path.getmtime)
+with open(p,"rb") as f:
+ t=np.fromfile(f,"|S32",1)[0].decode().rstrip("\x00"); n=int(np.fromfile(f,">i4",1)[0]); rate=int(np.fromfile(f,">i4",1)[0]); nf=int(np.fromfile(f,">i4",1)[0]); cf=float(np.fromfile(f,">f4",1)[0]); e=int(np.fromfile(f,"<i4",1)[0]); pre="<" if e else ">"
+ dt=np.dtype([("tabs",pre+"i8"),("spec",pre+"f4",(n,))]); a=np.fromfile(f,dt)[-limit:]
+spec=a["spec"] if a.size else np.empty((0,n)); tabs=a["tabs"].tolist() if a.size else []
+if spec.size and bins<n:
+ u=(n//bins)*bins; spec=spec[:,:u].reshape(len(spec),bins,-1).mean(2)
+print(json.dumps({"obs_id":obs,"live":True,"file":os.path.basename(p),"timestamp":t,"nchan":n,"sample_rate":rate,"nfft_per_row":nf,"center_freq":cf,"tabs":tabs,"power":spec.round(1).tolist()},separators=(",",":")))
+"""
+    r=subprocess.run(["docker","exec","station2729_satnogs_client_1",
+        "python3","-c",code,obs_id,str(rows),str(bins)],
+        capture_output=True,text=True,timeout=6)
+    if r.returncode:
+        raise RuntimeError(r.stderr.strip() or "Waterfall read failed")
+    data=json.loads(r.stdout or "{}")
+    if data.get("live"):
+        data["mode"]="LIVE"
+        return data
+    try:
+        from urllib.request import Request, urlopen
+        url=f"https://network.satnogs.org/api/observations/{obs_id}/"
+        req=Request(url,headers={"User-Agent":"YL3GBC-SatNOGS-Monitor"})
+        with urlopen(req,timeout=6) as response:
+            obs=json.load(response)
+        final_url=obs.get("waterfall")
+        if final_url:
+            return {"obs_id":obs_id,"live":False,"final":True,
+                    "mode":"FINAL","waterfall":final_url}
+    except Exception as exc:
+        return {"obs_id":obs_id,"live":False,"final":False,
+                "mode":"WAITING","error":str(exc)}
+    return {"obs_id":obs_id,"live":False,"final":False,
+            "mode":"WAITING"}
+
+
 def orbit_look(tle1, tle2, lat, lon, alt=0):
     import math, sys
     src=str(APP_DIR / "orbit-src" / "python-sgp4")
@@ -440,6 +510,32 @@ def orbit_look(tle1, tle2, lat, lon, alt=0):
     U=math.cos(la)*math.cos(lo)*dx+math.cos(la)*math.sin(lo)*dy+math.sin(la)*dz
     return {"time":utc_now(),"azimuth":round(math.degrees(math.atan2(E,No))%360,2),
             "elevation":round(math.degrees(math.atan2(U,math.hypot(E,No))),2)}
+
+def orbit_pass(tle1,tle2,lat,lon,alt,start_ms,end_ms,step=10):
+    import math,sys
+    src=str(APP_DIR/"orbit-src"/"python-sgp4")
+    if src not in sys.path: sys.path.insert(0,src)
+    from sgp4.api import Satrec,jday
+    start=float(start_ms); end=float(end_ms); step=max(5,min(60,int(step)))
+    if end<=start or end-start>7200000: raise ValueError("Invalid pass interval")
+    sat=Satrec.twoline2rv(str(tle1),str(tle2))
+    la,lo=math.radians(float(lat)),math.radians(float(lon))
+    a,f=6378.137,1/298.257223563; e2=f*(2-f); b=a*(1-f)
+    N=a/math.sqrt(1-e2*math.sin(la)**2); h=float(alt)/1000
+    sx=(N+h)*math.cos(la)*math.cos(lo); sy=(N+h)*math.cos(la)*math.sin(lo); sz=(N*(1-e2)+h)*math.sin(la)
+    def one(ms):
+        dt=datetime.fromtimestamp(ms/1000,timezone.utc); jd,fr=jday(dt.year,dt.month,dt.day,dt.hour,dt.minute,dt.second+dt.microsecond/1e6)
+        err,r,_=sat.sgp4(jd,fr)
+        if err: raise ValueError(f"SGP4 error {err}")
+        T=(jd+fr-2451545.0)/36525; g=(67310.54841+(876600*3600+8640184.812866)*T+.093104*T*T-6.2e-6*T*T*T)*math.pi/43200
+        c,ss=math.cos(g),math.sin(g); x,y,z=c*r[0]+ss*r[1],-ss*r[0]+c*r[1],r[2]
+        dx,dy,dz=x-sx,y-sy,z-sz; E=-math.sin(lo)*dx+math.cos(lo)*dy; No=-math.sin(la)*math.cos(lo)*dx-math.sin(la)*math.sin(lo)*dy+math.cos(la)*dz; U=math.cos(la)*math.cos(lo)*dx+math.cos(la)*math.sin(lo)*dy+math.sin(la)*dz
+        q=math.hypot(x,y); ep2=(a*a-b*b)/(b*b); th=math.atan2(a*z,b*q); slat=math.atan2(z+ep2*b*math.sin(th)**3,q-e2*a*math.cos(th)**3)
+        return {"epoch_ms":round(ms),"time":dt.isoformat().replace("+00:00","Z"),"azimuth":round(math.degrees(math.atan2(E,No))%360,2),"elevation":round(math.degrees(math.atan2(U,math.hypot(E,No))),2),"lat":round(math.degrees(slat),5),"lon":round(math.degrees(math.atan2(y,x)),5),
+                "altitude_km":round(math.sqrt(x*x+y*y+z*z)-6371.0,2)}
+    pts=[one(ms) for ms in range(int(start),int(end)+1,step*1000)]
+    if pts[-1]["epoch_ms"]<end-1: pts.append(one(end))
+    return {"start_ms":start,"end_ms":end,"step_seconds":step,"max":max(pts,key=lambda x:x["elevation"]),"points":pts}
 
 
 def station_timezone(station):
@@ -652,6 +748,39 @@ class MonitorHandler(BaseHTTPRequestHandler):
                     {"error": str(error)},
                     HTTPStatus.BAD_REQUEST
                 )
+            return
+        if parsed.path == "/api/waterfall-live-data":
+            q=parse_qs(parsed.query)
+            try:
+                self.send_json(waterfall_live_data(
+                    q.get("obs",[""])[0],
+                    q.get("rows",["120"])[0],
+                    q.get("bins",["256"])[0],
+                ))
+            except ValueError as error:
+                self.send_json(
+                    {"error":str(error)},
+                    HTTPStatus.BAD_REQUEST
+                )
+            except (RuntimeError,subprocess.TimeoutExpired) as error:
+                self.send_json(
+                    {"error":str(error)},
+                    HTTPStatus.BAD_GATEWAY
+                )
+            return
+        if parsed.path == "/api/waterfall-live":
+            q=parse_qs(parsed.query)
+            try:
+                self.send_json(waterfall_live_status(q.get("obs",[""])[0]))
+            except (ValueError,subprocess.TimeoutExpired) as error:
+                self.send_json({"error":str(error)},HTTPStatus.BAD_REQUEST)
+            return
+        if parsed.path == "/api/orbit-pass":
+            q=parse_qs(parsed.query)
+            try:
+                self.send_json(orbit_pass(q.get("tle1",[""])[0],q.get("tle2",[""])[0],float(q.get("lat",[""])[0]),float(q.get("lon",[""])[0]),float(q.get("alt",["0"])[0]),float(q.get("start_ms",[""])[0]),float(q.get("end_ms",[""])[0]),int(q.get("step",["10"])[0])))
+            except (ValueError,TypeError) as error:
+                self.send_json({"error":str(error)},HTTPStatus.BAD_REQUEST)
             return
         if parsed.path == "/api/health":
             self.send_json({"status": "ok", "time": utc_now()})

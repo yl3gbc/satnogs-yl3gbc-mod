@@ -128,5 +128,13 @@
   "station_clock_date": "ДАТА СТАНЦІЇ",
   "station_clock_time": "ЧАС СТАНЦІЇ",
   "local_log_on": "Локальний денний журнал: УВІМКНЕНО",
-  "active_satellite": "АКТИВНИЙ СУПУТНИК"
+  "active_satellite": "АКТИВНИЙ СУПУТНИК",
+  "tracker_mode_now": "ЗАРАЗ",
+  "tracker_mode_full_pass": "ПОВНИЙ ПРОЛІТ",
+  "tracker_elevation_curve": "КРИВА ПІДНЕСЕННЯ",
+  "tracker_pass_select": "ВИБІР ПРОЛЬОТУ",
+  "tracker_scrubber": "ЧАС ПРОЛЬОТУ",
+  "tracker_waterfall": "WATERFALL",
+  "tracker_waterfall_waiting": "WATERFALL ще недоступний",
+  "tracker_observation_control": "КЕРУВАННЯ СПОСТЕРЕЖЕННЯ"
 }

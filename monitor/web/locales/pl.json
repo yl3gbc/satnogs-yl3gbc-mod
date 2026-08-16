@@ -128,5 +128,13 @@
   "station_clock_date": "DATA STACJI",
   "station_clock_time": "CZAS STACJI",
   "local_log_on": "Lokalny dziennik dzienny: WŁĄCZONY",
-  "active_satellite": "AKTYWNY SATELITA"
+  "active_satellite": "AKTYWNY SATELITA",
+  "tracker_mode_now": "TERAZ",
+  "tracker_mode_full_pass": "PEŁNY PRZELOT",
+  "tracker_elevation_curve": "KRZYWA ELEWACJI",
+  "tracker_pass_select": "WYBÓR PRZELOTU",
+  "tracker_scrubber": "CZAS PRZELOTU",
+  "tracker_waterfall": "WATERFALL",
+  "tracker_waterfall_waiting": "WATERFALL nie jest jeszcze dostępny",
+  "tracker_observation_control": "ZARZĄDZANIE OBSERWACJĄ"
 }

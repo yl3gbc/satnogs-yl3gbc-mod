@@ -128,5 +128,13 @@
   "station_clock_date": "STATION DATE",
   "station_clock_time": "STATION TIME",
   "local_log_on": "Local daily log: ENABLED",
-  "active_satellite": "ACTIVE SATELLITE"
+  "active_satellite": "ACTIVE SATELLITE",
+  "tracker_mode_now": "NOW",
+  "tracker_mode_full_pass": "FULL PASS",
+  "tracker_elevation_curve": "ELEVATION CURVE",
+  "tracker_pass_select": "PASS SELECTION",
+  "tracker_scrubber": "PASS TIME",
+  "tracker_waterfall": "WATERFALL",
+  "tracker_waterfall_waiting": "WATERFALL is not available yet",
+  "tracker_observation_control": "OBSERVATION CONTROL"
 }

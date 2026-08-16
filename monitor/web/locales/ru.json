@@ -128,5 +128,13 @@
   "station_clock_date": "ДАТА СТАНЦИИ",
   "station_clock_time": "ВРЕМЯ СТАНЦИИ",
   "local_log_on": "Локальный дневной журнал: ВКЛЮЧЁН",
-  "active_satellite": "АКТИВНЫЙ СПУТНИК"
+  "active_satellite": "АКТИВНЫЙ СПУТНИК",
+  "tracker_mode_now": "СЕЙЧАС",
+  "tracker_mode_full_pass": "ПОЛНЫЙ ПРОЛЁТ",
+  "tracker_elevation_curve": "КРИВАЯ ВОЗВЫШЕНИЯ",
+  "tracker_pass_select": "ВЫБОР ПРОЛЁТА",
+  "tracker_scrubber": "ВРЕМЯ ПРОЛЁТА",
+  "tracker_waterfall": "WATERFALL",
+  "tracker_waterfall_waiting": "WATERFALL пока недоступен",
+  "tracker_observation_control": "УПРАВЛЕНИЕ НАБЛЮДЕНИЕМ"
 }

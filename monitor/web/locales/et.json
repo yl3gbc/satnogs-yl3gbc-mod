@@ -128,5 +128,13 @@
   "station_clock_date": "JAAMA KUUPÄEV",
   "station_clock_time": "JAAMA AEG",
   "local_log_on": "Kohalik päevane logi: SISSE LÜLITATUD",
-  "active_satellite": "AKTIIVNE SATELLIIT"
+  "active_satellite": "AKTIIVNE SATELLIIT",
+  "tracker_mode_now": "PRAEGU",
+  "tracker_mode_full_pass": "TÄISÜLELEND",
+  "tracker_elevation_curve": "TÕUSUNURGA KÕVER",
+  "tracker_pass_select": "ÜLELENNU VALIK",
+  "tracker_scrubber": "ÜLELENNU AEG",
+  "tracker_waterfall": "WATERFALL",
+  "tracker_waterfall_waiting": "WATERFALL pole veel saadaval",
+  "tracker_observation_control": "VAATLUSE JUHTIMINE"
 }

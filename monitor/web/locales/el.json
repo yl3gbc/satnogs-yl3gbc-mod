@@ -128,5 +128,13 @@
   "station_clock_date": "ΗΜΕΡΟΜΗΝΙΑ ΣΤΑΘΜΟΥ",
   "station_clock_time": "ΩΡΑ ΣΤΑΘΜΟΥ",
   "local_log_on": "Τοπικό ημερήσιο αρχείο: ΕΝΕΡΓΟΠΟΙΗΜΕΝΟ",
-  "active_satellite": "ΕΝΕΡΓΟΣ ΔΟΡΥΦΟΡΟΣ"
+  "active_satellite": "ΕΝΕΡΓΟΣ ΔΟΡΥΦΟΡΟΣ",
+  "tracker_mode_now": "ΤΩΡΑ",
+  "tracker_mode_full_pass": "ΠΛΗΡΗΣ ΔΙΕΛΕΥΣΗ",
+  "tracker_elevation_curve": "ΚΑΜΠΥΛΗ ΑΝΥΨΩΣΗΣ",
+  "tracker_pass_select": "ΕΠΙΛΟΓΗ ΔΙΕΛΕΥΣΗΣ",
+  "tracker_scrubber": "ΧΡΟΝΟΣ ΔΙΕΛΕΥΣΗΣ",
+  "tracker_waterfall": "WATERFALL",
+  "tracker_waterfall_waiting": "Το WATERFALL δεν είναι ακόμη διαθέσιμο",
+  "tracker_observation_control": "ΔΙΑΧΕΙΡΙΣΗ ΠΑΡΑΤΗΡΗΣΗΣ"
 }
