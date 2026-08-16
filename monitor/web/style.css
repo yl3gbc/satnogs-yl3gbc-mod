@@ -636,3 +636,19 @@ align-items:center;justify-content:center;overflow:hidden;border-radius:10px}
   font-size:.78rem;
   font-weight:700;
 }
+
+
+.lang-button{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:4px;
+}
+.lang-flag{
+  display:block;
+  width:20px;
+  height:10px;
+  flex:0 0 auto;
+  border-radius:2px;
+  box-shadow:0 0 0 1px rgba(255,255,255,.18);
+}
