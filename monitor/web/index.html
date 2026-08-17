@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <title>YL3GBC SatNOGS Monitor</title>
-  <link rel="stylesheet" href="/static/style.css?v=20260816-2105">
+  <link rel="stylesheet" href="/static/style.css?v=20260817-1840">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
     integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
@@ -75,6 +75,14 @@
         </div>
       </div>
 
+        <div class="admin-control" id="admin-control">
+          <span id="admin-status">ADMIN: OFF</span>
+          <input id="admin-password" type="password"
+                 autocomplete="current-password"
+                 placeholder="ADMIN parole">
+          <button id="admin-login" type="button">LOGIN</button>
+          <button id="admin-logout" type="button" hidden>LOGOUT</button>
+        </div>
       <button class="icon-button" id="refresh-button" type="button" aria-label="Atjaunot datus" title="Atjaunot datus">↻</button>
     </div>
   </header>
@@ -107,7 +115,12 @@
       </section>
 
       <section class="status-line" aria-live="polite">
-        <div class="status-pill"><i id="local-dot" class="off"></i><span id="local-status">Dienas lokālais žurnāls: ATSLĒGTS</span></div>
+        <div class="status-pill">
+<i id="local-dot" class="off"></i>
+<span id="local-status">Dienas lokālais žurnāls: ATSLĒGTS</span>
+<button id="local-log-off" type="button">OFF</button>
+<button id="local-log-on" type="button">ON</button>
+</div>
         <div class="status-pill"><i id="network-dot"></i><span id="network-status">SatNOGS Network tiek pārbaudīts…</span></div>
         <span class="last-update" id="last-update">—</span>
       </section>
@@ -257,7 +270,8 @@
             <span id="tracker-job-frequency">FREQ —</span>
           </div>
           <div class="tracker-job-actions">
-            <button id="tracker-job-schedule" type="button">SCHEDULE</button>
+            <span id="tracker-job-alpha-lock">ALFA · PREVIEW ONLY</span>
+            <button id="tracker-job-schedule" type="button">NEW SCHEDULE</button>
             <button id="tracker-job-edit" type="button" disabled>EDIT</button>
             <button id="tracker-job-cancel" type="button" disabled>CANCEL</button>
           </div>
@@ -277,8 +291,11 @@
             <label>CENTER FREQ
               <input id="tracker-schedule-frequency" type="number">
             </label>
+            <button id="tracker-schedule-find" type="button">
+              FIND NEXT PASS
+            </button>
             <button id="tracker-schedule-submit" type="button" disabled>
-              SEND TO SATNOGS
+              SEND TO SATNOGS · ALFA LOCKED
             </button>
             <span id="tracker-schedule-validity">—</span>
             <pre id="tracker-schedule-payload">—</pre>
@@ -390,6 +407,6 @@
     <span data-i18n="read_only">Tikai lasīšanas režīms</span>
     <span class="alpha-version">ALFA versija 0.01</span>
   </footer>
-  <script src="/static/app.js?v=20260816-0125" defer></script>
+  <script src="/static/app.js?v=20260817-1915" defer></script>
 </body>
 </html>

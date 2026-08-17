@@ -11,12 +11,15 @@ Uses only the Python standard library and never accesses SDR or USB devices.
 from __future__ import annotations
 
 import json
+import hashlib
+import hmac
 from concurrent.futures import ThreadPoolExecutor
 import mimetypes
 import os
 import subprocess
 import re
 import shutil
+import secrets
 import time
 from datetime import datetime, timedelta, timezone
 from http import HTTPStatus
@@ -47,9 +50,47 @@ SIGNAL_LOG_DIR = Path(os.environ.get(
     "SATNOGS_MONITOR_SIGNAL_LOG_DIR",
     str(STATION_ROOT / "logs"),
 )).resolve()
-SIGNAL_LOG_ALLOWED = os.environ.get(
+SIGNAL_LOG_STATE_FILE = STATION_ROOT / ".monitor-signal-log"
+_env_signal_log = os.environ.get(
     "SATNOGS_MONITOR_SIGNAL_LOG", "0"
 ).strip().lower() in {"1", "true", "yes", "on"}
+try:
+    SIGNAL_LOG_ALLOWED = SIGNAL_LOG_STATE_FILE.read_text(
+        encoding="utf-8").strip() == "1"
+except OSError:
+    SIGNAL_LOG_ALLOWED = _env_signal_log
+MONITOR_ENV_FILE = Path(os.environ.get(
+    "SATNOGS_MONITOR_ENV_FILE",
+    str(STATION_ROOT / "station.env"),
+)).resolve()
+
+WRITE_AUTH_FILE = STATION_ROOT / ".monitor-write-auth"
+ALFA_PREVIEW_ONLY = True
+
+def verify_admin_password(password):
+    try:
+        raw=WRITE_AUTH_FILE.read_text(encoding="ascii").strip()
+        salt_hex,digest_hex=raw.split(":",1)
+        digest=hashlib.pbkdf2_hmac(
+            "sha256",str(password).encode("utf-8"),
+            bytes.fromhex(salt_hex),600000)
+        return hmac.compare_digest(digest.hex(),digest_hex)
+    except (OSError,ValueError):
+        return False
+
+def satnogs_api_token():
+    token=os.environ.get("SATNOGS_API_TOKEN", "").strip()
+    if token:
+        return token
+    try:
+        for line in MONITOR_ENV_FILE.read_text(encoding="utf-8").splitlines():
+            line=line.strip()
+            if line.startswith("SATNOGS_API_TOKEN="):
+                return line.split("=",1)[1].strip().strip("'\\\"")
+    except OSError:
+        pass
+    return ""
+
 LISTEN_HOST = os.environ.get("SATNOGS_MONITOR_HOST", "0.0.0.0")
 LISTEN_PORT = int(os.environ.get("SATNOGS_MONITOR_PORT", "8080"))
 NETWORK_BASE = "https://network.satnogs.org"
@@ -66,6 +107,57 @@ REMOTE_CACHE_LOCK = Lock()
 LAST_GOOD_OBSERVATIONS: dict[str, list[dict[str, object]]] = {}
 LAST_GOOD_LOCK = Lock()
 OBSERVATIONS_API_BLOCKED = False
+ADMIN_SESSIONS = {}
+ADMIN_SESSIONS_LOCK = Lock()
+ADMIN_SESSION_SECONDS = 8 * 60 * 60
+ADMIN_LOGIN_MAX_ATTEMPTS = 3
+ADMIN_LOGIN_LOCK_SECONDS = 15 * 60
+ADMIN_LOGIN_FAILURES = {}
+ADMIN_LOGIN_LOCK = Lock()
+
+def admin_login_check(ip):
+    now=time.time()
+    with ADMIN_LOGIN_LOCK:
+        row=ADMIN_LOGIN_FAILURES.get(ip,{"count":0,"locked_until":0})
+        if row["locked_until"]>now:
+            return False,int(row["locked_until"]-now),0
+        if row["locked_until"]:
+            row={"count":0,"locked_until":0}
+            ADMIN_LOGIN_FAILURES[ip]=row
+        return True,0,ADMIN_LOGIN_MAX_ATTEMPTS-row["count"]
+
+def admin_login_failed(ip):
+    now=time.time()
+    with ADMIN_LOGIN_LOCK:
+        row=ADMIN_LOGIN_FAILURES.get(ip,{"count":0,"locked_until":0})
+        row["count"]+=1
+        if row["count"]>=ADMIN_LOGIN_MAX_ATTEMPTS:
+            row={"count":3,"locked_until":now+ADMIN_LOGIN_LOCK_SECONDS}
+        ADMIN_LOGIN_FAILURES[ip]=row
+        return row
+
+def admin_login_success(ip):
+    with ADMIN_LOGIN_LOCK:
+        ADMIN_LOGIN_FAILURES.pop(ip,None)
+
+
+def create_admin_session():
+    token=secrets.token_urlsafe(32)
+    expires=time.time()+ADMIN_SESSION_SECONDS
+    with ADMIN_SESSIONS_LOCK:
+        ADMIN_SESSIONS[token]=expires
+    return token
+
+def admin_session_valid(token):
+    if not token:
+        return False
+    now=time.time()
+    with ADMIN_SESSIONS_LOCK:
+        expires=ADMIN_SESSIONS.get(token)
+        if not expires or expires <= now:
+            ADMIN_SESSIONS.pop(token,None)
+            return False
+    return True
 
 
 def utc_now() -> str:
@@ -538,6 +630,66 @@ def orbit_pass(tle1,tle2,lat,lon,alt,start_ms,end_ms,step=10):
     return {"start_ms":start,"end_ms":end,"step_seconds":step,"max":max(pts,key=lambda x:x["elevation"]),"points":pts}
 
 
+def next_orbit_pass(tle1,tle2,lat,lon,alt,hours=24,horizon=0,start_ms=None):
+    horizon=max(-5.0,min(90.0,float(horizon)))
+    now=(int(float(start_ms)) if start_ms is not None
+         else int(time.time()*1000)+1000)
+    limit=now+max(1,min(48,int(hours)))*3600000
+    prev=None; ready=None; aos=None
+    cursor=now
+    def refine(pair,rising):
+        pts=orbit_pass(tle1,tle2,lat,lon,alt,pair[0],pair[1],5)["points"]
+        for a,b in zip(pts,pts[1:]):
+            if rising and a["elevation"]<horizon<=b["elevation"]:
+                return b["epoch_ms"]
+            if not rising and a["elevation"]>=horizon>b["elevation"]:
+                return b["epoch_ms"]
+        return pair[1]
+    while cursor<limit:
+        stop=min(cursor+7200000,limit)
+        pts=orbit_pass(tle1,tle2,lat,lon,alt,cursor,stop,60)["points"]
+        for q in pts:
+            if prev and q["epoch_ms"]<=prev["epoch_ms"]: continue
+            if ready is None: ready=q["elevation"]<horizon
+            elif not ready and q["elevation"]<horizon: ready=True
+            elif ready and aos is None and prev and prev["elevation"]<horizon<=q["elevation"]:
+                aos=(prev["epoch_ms"],q["epoch_ms"])
+            elif aos and prev and prev["elevation"]>=horizon>q["elevation"]:
+                a=refine(aos,True); b=refine((prev["epoch_ms"],q["epoch_ms"]),False)
+                full=orbit_pass(tle1,tle2,lat,lon,alt,a,b,10)
+                return {"aos":full["points"][0]["time"],
+                        "los":full["points"][-1]["time"],
+                        "max":full["max"]}
+            prev=q
+        cursor=stop
+    raise ValueError("Nākamais pārlidojums nav atrasts")
+
+def fetch_current_tle(norad):
+    norad=str(norad).strip()
+    if not norad.isdigit():
+        raise ValueError("Nepareizs NORAD")
+    url="https://db.satnogs.org/api/tle/?"+urlencode(
+        {"norad_cat_id":norad})
+    req=Request(url,headers={
+        "Accept":"application/json",
+        "User-Agent":USER_AGENT,
+    })
+    with urlopen(req,timeout=15) as response:
+        rows=json.loads(response.read())
+    if not rows:
+        raise ValueError("TLE nav atrasts")
+    row=max(rows,key=lambda x:str(x.get("updated","")))
+    if not row.get("tle1") or not row.get("tle2"):
+        raise ValueError("TLE dati nepilnīgi")
+    return {
+        "norad_cat_id":int(norad),
+        "tle1":row["tle1"],
+        "tle2":row["tle2"],
+        "updated":row.get("updated"),
+        "source":row.get("tle_source"),
+    }
+
+
 def station_timezone(station):
     import math
     if not station:
@@ -675,19 +827,70 @@ def fetch_station(station_id: str) -> dict[str, object]:
     }
 
 
+def validate_schedule_payload(data):
+    station=int(data.get("ground_station",0))
+    if str(station) != str(DEFAULT_STATION_ID):
+        raise ValueError("Nepareiza ground station")
+    tx=str(data.get("transmitter_uuid","")).strip()
+    if not tx:
+        raise ValueError("Transmitter nav norādīts")
+    start=str(data.get("start","")).strip()
+    end=str(data.get("end","")).strip()
+    def dt(value):
+        x=value.replace(" ","T").replace("Z","+00:00")
+        d=datetime.fromisoformat(x)
+        if d.tzinfo is None:
+            d=d.replace(tzinfo=timezone.utc)
+        return d.astimezone(timezone.utc)
+    a,b=dt(start),dt(end)
+    if a <= datetime.now(timezone.utc):
+        raise ValueError("START jābūt nākotnē")
+    if b <= a:
+        raise ValueError("END jābūt pēc START")
+    freq=int(data.get("center_frequency",0))
+    if freq <= 0:
+        raise ValueError("Nepareiza frekvence")
+    return {"start":start,"end":end,"ground_station":station,
+            "transmitter_uuid":tx,"center_frequency":freq}
+
+def schedule_satnogs_observation(payload):
+    token=satnogs_api_token()
+    if not token:
+        raise RuntimeError("SATNOGS API token nav pieejams")
+
+    body=json.dumps([payload]).encode("utf-8")
+    req=Request(
+        NETWORK_BASE + "/api/observations/",
+        data=body,
+        method="POST",
+        headers={
+            "Authorization": f"Token {token}",
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "User-Agent": USER_AGENT,
+        },
+    )
+    with urlopen(req, timeout=15) as response:
+        raw=response.read()
+        return json.loads(raw) if raw else {}
+
+
 class MonitorHandler(BaseHTTPRequestHandler):
     server_version = "YL3GBCMonitor"
 
     def log_message(self, fmt: str, *args: object) -> None:
         print(f"{self.log_date_time_string()} {self.address_string()} {fmt % args}", flush=True)
 
-    def send_json(self, payload: object, status: int = HTTPStatus.OK) -> None:
+    def send_json(self, payload: object, status: int = HTTPStatus.OK,
+                  headers: dict[str, str] | None = None) -> None:
         body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
+        for name,value in (headers or {}).items():
+            self.send_header(name,value)
         self.end_headers()
         self.wfile.write(body)
 
@@ -711,8 +914,145 @@ class MonitorHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def do_POST(self) -> None:  # noqa: N802
+        global SIGNAL_LOG_ALLOWED
+        parsed = urlparse(self.path)
+        if parsed.path == "/api/admin/login":
+            ip=self.client_address[0]
+            allowed,retry,_=admin_login_check(ip)
+            if not allowed:
+                self.send_json(
+                    {"error":"ADMIN LOCKED","retry_after":retry},
+                    HTTPStatus.TOO_MANY_REQUESTS,
+                    headers={"Retry-After":str(retry)})
+                return
+            n=int(self.headers.get("Content-Length","0"))
+            try:
+                data=json.loads(self.rfile.read(n) or b"{}")
+            except json.JSONDecodeError:
+                self.send_json({"error":"INVALID JSON"},HTTPStatus.BAD_REQUEST); return
+            if not verify_admin_password(data.get("password","")):
+                row=admin_login_failed(ip)
+                if row["locked_until"]>time.time():
+                    self.send_json(
+                        {"error":"ADMIN LOCKED","retry_after":ADMIN_LOGIN_LOCK_SECONDS},
+                        HTTPStatus.TOO_MANY_REQUESTS); return
+                self.send_json(
+                    {"error":"LOGIN FAILED",
+                     "attempts_left":ADMIN_LOGIN_MAX_ATTEMPTS-row["count"]},
+                    HTTPStatus.UNAUTHORIZED); return
+            admin_login_success(ip)
+            token=create_admin_session()
+            secure="; Secure" if os.environ.get("SATNOGS_MONITOR_COOKIE_SECURE","0")=="1" else ""
+            cookie=f"yl3gbc_admin={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={ADMIN_SESSION_SECONDS}{secure}"
+            self.send_json({"ok":True,"expires_in":ADMIN_SESSION_SECONDS},
+                           headers={"Set-Cookie":cookie})
+            return
+        if parsed.path == "/api/admin/logout":
+            cookies={}
+            for part in self.headers.get("Cookie","").split(";"):
+                if "=" in part:
+                    k,v=part.strip().split("=",1)
+                    cookies[k]=v
+            token=cookies.get("yl3gbc_admin","")
+            if token:
+                with ADMIN_SESSIONS_LOCK:
+                    ADMIN_SESSIONS.pop(token,None)
+            self.send_json(
+                {"ok":True},
+                headers={"Set-Cookie":
+                    "yl3gbc_admin=; Path=/; HttpOnly; "
+                    "SameSite=Strict; Max-Age=0"})
+            return
+        if parsed.path == "/api/observation/schedule":
+            if ALFA_PREVIEW_ONLY:
+                self.send_json(
+                    {"error":"ALFA PREVIEW ONLY"},
+                    HTTPStatus.FORBIDDEN
+                )
+                return
+            cookies={}
+            for part in self.headers.get("Cookie","").split(";"):
+                if "=" in part:
+                    k,v=part.strip().split("=",1)
+                    cookies[k]=v
+            if not admin_session_valid(cookies.get("yl3gbc_admin","")):
+                self.send_json(
+                    {"error":"ADMIN LOGIN REQUIRED"},
+                    HTTPStatus.UNAUTHORIZED)
+                return
+            if os.environ.get("SATNOGS_MONITOR_WRITE_ENABLED","0") != "1":
+                self.send_json(
+                    {"error":"SATNOGS WRITE DISABLED"},
+                    HTTPStatus.FORBIDDEN)
+                return
+            try:
+                n=int(self.headers.get("Content-Length","0"))
+                data=json.loads(self.rfile.read(n) or b"{}")
+                if not isinstance(data,dict):
+                    raise ValueError("Payload must be an object")
+                data=validate_schedule_payload(data)
+                result=schedule_satnogs_observation(data)
+                self.send_json({"ok":True,"result":result},HTTPStatus.CREATED)
+            except HTTPError as error:
+                self.send_json(
+                    {"error":f"SatNOGS HTTP {error.code}"},
+                    HTTPStatus.BAD_GATEWAY)
+            except (ValueError,URLError,TimeoutError,json.JSONDecodeError) as error:
+                self.send_json({"error":str(error)},HTTPStatus.BAD_REQUEST)
+            return
+        if parsed.path != "/api/signal-log":
+            self.send_error(HTTPStatus.NOT_FOUND)
+            return
+
+        cookies={}
+        for part in self.headers.get("Cookie","").split(";"):
+            if "=" in part:
+                k,v=part.strip().split("=",1)
+                cookies[k]=v
+        if not admin_session_valid(
+            cookies.get("yl3gbc_admin","")
+        ):
+            self.send_json(
+                {"error":"ADMIN LOGIN REQUIRED"},
+                HTTPStatus.UNAUTHORIZED
+            )
+            return
+
+        try:
+            n = int(self.headers.get("Content-Length", "0"))
+            data = json.loads(self.rfile.read(n) or b"{}")
+            enabled = bool(data.get("enabled"))
+            SIGNAL_LOG_ALLOWED = enabled
+            SIGNAL_LOG_STATE_FILE.write_text(
+                "1" if enabled else "0", encoding="utf-8")
+            self.send_json({"enabled": enabled})
+        except (ValueError, OSError, json.JSONDecodeError) as error:
+            self.send_json({"error": str(error)}, HTTPStatus.BAD_REQUEST)
+        return
+
     def do_GET(self) -> None:  # noqa: N802
         parsed = urlparse(self.path)
+        if parsed.path == "/api/admin/status":
+            cookies={}
+            for part in self.headers.get("Cookie","").split(";"):
+                if "=" in part:
+                    k,v=part.strip().split("=",1)
+                    cookies[k]=v
+            allowed,retry,remaining=admin_login_check(
+                self.client_address[0])
+            self.send_json({
+                "authenticated": admin_session_valid(
+                    cookies.get("yl3gbc_admin","")),
+                "write_enabled":
+                    os.environ.get(
+                        "SATNOGS_MONITOR_WRITE_ENABLED","0"
+                    ) == "1",
+                "login_locked": not allowed,
+                "retry_after": retry,
+                "attempts_left": remaining,
+            })
+            return
         if parsed.path == "/api/local":
             self.send_json(local_payload())
             return
@@ -775,6 +1115,39 @@ class MonitorHandler(BaseHTTPRequestHandler):
             except (ValueError,subprocess.TimeoutExpired) as error:
                 self.send_json({"error":str(error)},HTTPStatus.BAD_REQUEST)
             return
+        if parsed.path == "/api/tle-current":
+            q=parse_qs(parsed.query)
+            try:
+                self.send_json(fetch_current_tle(
+                    q.get("norad",[""])[0]
+                ))
+            except ValueError as error:
+                self.send_json(
+                    {"error":str(error)},
+                    HTTPStatus.BAD_REQUEST
+                )
+            return
+
+        if parsed.path == "/api/next-pass":
+            q=parse_qs(parsed.query)
+            try:
+                self.send_json(next_orbit_pass(
+                    q.get("tle1",[""])[0],
+                    q.get("tle2",[""])[0],
+                    float(q.get("lat",[""])[0]),
+                    float(q.get("lon",[""])[0]),
+                    float(q.get("alt",["0"])[0]),
+                    int(q.get("hours",["24"])[0]),
+                    float(q.get("horizon",["0"])[0]),
+                    q.get("start_ms",[None])[0],
+                ))
+            except (ValueError,TypeError) as error:
+                self.send_json(
+                    {"error":str(error)},
+                    HTTPStatus.BAD_REQUEST
+                )
+            return
+
         if parsed.path == "/api/orbit-pass":
             q=parse_qs(parsed.query)
             try:

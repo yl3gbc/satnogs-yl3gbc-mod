@@ -73,9 +73,37 @@
 - [x] MONITOR instalācija strādājošai stacijai — LV/EN/RU.
 - [x] MONITOR instalācija jaunai stacijai — LV/EN/RU.
 - [x] Atjaunot MONITOR README ar visu dokumentu sarakstu.
+- [ ] Sagatavot ALFA PREZENTĀCIJAS dokumentu LV valodā.
+- [ ] Sagatavot ALFA PRESENTATION dokumentu EN valodā.
+- [ ] Sagatavot ALFA PREZENTĀCIJAS dokumentu RU valodā.
+- [ ] Visām 3 prezentācijas versijām jābūt ar vienādu saturu un struktūru.
+- [ ] Prezentācijā salīdzināt abus esošos SatNOGS monitoru risinājumus ar YL3GBC SatNOGS MONITOR.
+- [ ] Aprakstīt YL3GBC SatNOGS MONITOR atšķirības un priekšrocības.
+- [ ] Aprakstīt MONITOR, TRACKER, ROKASGRĀMATAS un FAQ slāņus.
+- [ ] Aprakstīt LIVE → WAITING → FINAL WATERFALL darbību.
+- [ ] Aprakstīt ALFA testēšanas mērķi un ieteikumu/kļūdu iesniegšanu.
+- [ ] Prezentācijas LV/EN/RU dokumentiem jābūt gataviem pirms ALFA nodošanas ārējiem testētājiem.
+
+## ALFA NODOŠANA ĀRĒJAI TESTĒŠANAI
+
+Pirms ALFA nodošanas citu SatNOGS staciju īpašniekiem jābūt gatavam:
+- MONITOR slānim — 1.–10. punkts.
+- TRACKER slānim — 11.–21. punkts.
+- ROKASGRĀMATAS slānim visās atbalstītajās valodās.
+- FAQ slānim visās atbalstītajās valodās.
+- Instalācijas pārbaudei uz reāli strādājošas SatNOGS stacijas.
+
+TRACKER WATERFALL:
+- LIVE — reāllaikā aktīva observation laikā.
+- WAITING — pāreja pēc LOS, kamēr SatNOGS sagatavo gala failu.
+- FINAL — SatNOGS Network gala waterfall pēc augšupielādes.
+
+Tikai pēc šo darbu pabeigšanas ALFA drīkst nodot ārējai testēšanai
+un lūgt testētājiem kļūdu ziņojumus un attīstības ieteikumus.
 
 Dokumentācija nedrīkst mainīt darba punktu numerāciju.
-Nākamais programmas izstrādes darbs paliek 11. punkts — TRACKER.
+MONITOR 1.–10. punkts un TRACKER 11.–21. punkts ir pabeigti ALFA versijai.
+22.–30. punkts — ARHĪVS/VĒSTURE — paliek nākamajam programmas izstrādes posmam.
 
 ### MODERNIZĀCIJA
 - [x] LV pilnais modernizācijas apraksts.

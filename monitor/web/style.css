@@ -652,3 +652,35 @@ align-items:center;justify-content:center;overflow:hidden;border-radius:10px}
   border-radius:2px;
   box-shadow:0 0 0 1px rgba(255,255,255,.18);
 }
+
+
+#local-log-off,#local-log-on{
+  border:1px solid rgba(255,255,255,.15);
+  border-radius:6px;
+  padding:3px 7px;
+  background:transparent;
+  color:inherit;
+  font-size:9px;
+  font-weight:800;
+  cursor:pointer;
+}
+#local-log-off:hover,#local-log-on:hover{
+  border-color:var(--cyan);
+}
+
+#tracker-job-alpha-lock {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 10px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+#tracker-schedule-submit:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}

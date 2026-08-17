@@ -819,6 +819,13 @@ async function setLanguage(lang, persist = true) {
 }
 
 
+function utcLocal(value){
+  if(!value) return "";
+  const d=new Date(value);
+  if(Number.isNaN(d.getTime())) return "";
+  return d.toISOString().slice(0,19);
+}
+
 function safeText(value, fallback = "—") {
   if (value === null || value === undefined || value === "") return fallback;
   return String(value);
@@ -1092,6 +1099,15 @@ function signalLogForObservation(row) {
   ) || null;
 }
 
+async function setSignalLogEnabled(enabled){
+  await fetch("/api/signal-log",{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({enabled})
+  });
+  await loadLocalSystem();
+}
+
 async function loadLocalSystem() {
   try {
     const payload = await fetchJson("/api/local");
@@ -1289,6 +1305,8 @@ let trackerPassById=new Map();
 let trackerSelectedObsId="";
 let trackerSelectedStationId="";
 let trackerSelectedPass=null;
+let trackerNewScheduleMode=false;
+let trackerWriteEnabled=false;
 function saveTrackerSelection(id,pass=null){
   trackerSelectedObsId=String(id||"");
   if(pass) trackerSelectedPass=pass;
@@ -1517,6 +1535,11 @@ function renderTrackerJob(pass){
     return;
   }
   const obs=observationValue(pass,["id","observation_id"],"—");
+  const scheduleBtn=el("tracker-job-schedule");
+  if(scheduleBtn){
+    scheduleBtn.disabled=false;
+    scheduleBtn.title="Izveidot jaunu SatNOGS observation";
+  }
   const start=observationValue(pass,["start","start_time"],"");
   const end=observationValue(pass,["end","end_time"],"");
   set("tracker-job-status",`OBS ${obs}`);
@@ -1526,13 +1549,15 @@ function renderTrackerJob(pass){
   set("tracker-job-end",`END ${end?new Date(end).toISOString().slice(0,19).replace("T"," ")+" UTC":"—"}`);
   const freq=observationValue(pass,["frequency","center_frequency"],"");
   set("tracker-job-frequency",`FREQ ${frequencyText(freq||null)}`);
-  input("tracker-schedule-station",observationValue(pass,["ground_station"],""));
-  input("tracker-schedule-transmitter",observationValue(pass,["transmitter","transmitter_uuid"],""));
-  input("tracker-schedule-start",utcLocal(start));
-  input("tracker-schedule-end",utcLocal(end));
-  input("tracker-schedule-frequency",freq);
-  validateTrackerSchedule();
-  updateTrackerSchedulePreview();
+  if(!trackerNewScheduleMode){
+    input("tracker-schedule-station",observationValue(pass,["ground_station"],""));
+    input("tracker-schedule-transmitter",observationValue(pass,["transmitter","transmitter_uuid"],""));
+    input("tracker-schedule-start",utcLocal(start));
+    input("tracker-schedule-end",utcLocal(end));
+    input("tracker-schedule-frequency",freq);
+    validateTrackerSchedule();
+    updateTrackerSchedulePreview();
+  }
 }
 
 async function loadTrackerPass(pass,station){
@@ -2049,6 +2074,8 @@ function validateTrackerSchedule(){
   if(status) status.dataset.scheduleValid=ok?"1":"0";
   const out=el("tracker-schedule-validity");
   if(out) out.textContent=ok?"VALID":"INVALID";
+  const submit=el("tracker-schedule-submit");
+  if(submit) submit.disabled=!ok || !trackerWriteEnabled;
   return ok;
 }
 
@@ -2058,12 +2085,203 @@ for(const id of ["tracker-schedule-station",
   el(id)?.addEventListener("input",()=>{validateTrackerSchedule();updateTrackerSchedulePreview();});
 }
 
+let adminLockUntil=0;
+
+function renderAdminLock(){
+  if(adminLockUntil<=Date.now()) return false;
+  const sec=Math.ceil((adminLockUntil-Date.now())/1000);
+  const mm=String(Math.floor(sec/60)).padStart(2,"0");
+  const ss=String(sec%60).padStart(2,"0");
+  el("admin-status").textContent=`ADMIN LOCKED · ${mm}:${ss}`;
+  el("admin-password").hidden=true;
+  el("admin-login").hidden=true;
+  el("admin-logout").hidden=true;
+  return true;
+}
+
+async function refreshAdminStatus(){
+  try{
+    const d=await fetchJson("/api/admin/status");
+    trackerWriteEnabled=!!d.write_enabled;
+    adminLockUntil=d.login_locked
+      ? Date.now()+(Number(d.retry_after)||0)*1000 : 0;
+    if(!renderAdminLock()){
+      el("admin-status").textContent=
+        `ADMIN: ${d.authenticated?"ON":"OFF"} · WRITE: ${d.write_enabled?"ON":"OFF"}`;
+      el("admin-password").hidden=d.authenticated;
+      el("admin-login").hidden=d.authenticated;
+      el("admin-logout").hidden=!d.authenticated;
+    }
+    validateTrackerSchedule();
+  }catch(e){
+    el("admin-status").textContent="ADMIN: ERROR";
+  }
+}
+el("admin-login")?.addEventListener("click",async()=>{
+  const password=el("admin-password").value;
+  const r=await fetch("/api/admin/login",{method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({password})});
+  const d=await r.json();
+  if(!r.ok){
+    if(r.status===429 && d.retry_after){
+      adminLockUntil=Date.now()+Number(d.retry_after)*1000;
+      renderAdminLock();
+    }else{
+      const left=d.attempts_left!==undefined
+        ? ` · ATLIKUŠI ${d.attempts_left}` : "";
+      el("admin-status").textContent=
+        `${d.error||"LOGIN FAILED"}${left}`;
+    }
+    return;
+  }
+  el("admin-password").value="";
+  await refreshAdminStatus();
+});
+
+setInterval(()=>{
+  if(adminLockUntil>0 && !renderAdminLock()){
+    adminLockUntil=0;
+    refreshAdminStatus();
+  }
+},1000);
+el("admin-logout")?.addEventListener("click",async()=>{
+  await fetch("/api/admin/logout",{method:"POST"});
+  await refreshAdminStatus();
+});
+refreshAdminStatus();
+
+function beginNewTrackerSchedule(){
+  trackerNewScheduleMode=true;
+  const form=el("tracker-schedule-form");
+  if(!form) return;
+  form.hidden=false;
+  el("tracker-schedule-station").value=
+    trackerSelectedStationId||"";
+  el("tracker-schedule-transmitter").value="";
+  el("tracker-schedule-start").value="";
+  el("tracker-schedule-end").value="";
+  el("tracker-schedule-frequency").value="";
+  el("tracker-schedule-payload").textContent="—";
+  validateTrackerSchedule();
+}
+
 const trackerScheduleBtn=el("tracker-job-schedule");
 if(trackerScheduleBtn)
-  trackerScheduleBtn.addEventListener("click",()=>{
-    const form=el("tracker-schedule-form");
-    if(!form) return;
-    form.hidden=!form.hidden;
+  trackerScheduleBtn.addEventListener(
+    "click",beginNewTrackerSchedule);
+
+async function findNextTrackerPass(){
+  const out=el("tracker-schedule-validity");
+  const btn=el("tracker-schedule-find");
+  const pass=trackerPassById.get(trackerSelectedObsId) ||
+    trackerSelectedPass;
+  if(!pass || !trackerCurrentStation){
+    if(out) out.textContent="NAV IZVĒLĒTS SATELĪTS";
+    return;
+  }
+  let tle1=observationValue(pass,["tle1"],"");
+  let tle2=observationValue(pass,["tle2"],"");
+  const norad=String(observationValue(
+    pass,["norad_cat_id","norad"],"")).trim();
+
+  if(norad){
+    try{
+      const current=await fetchJson(
+        `/api/tle-current?norad=${encodeURIComponent(norad)}`);
+      tle1=current.tle1||tle1;
+      tle2=current.tle2||tle2;
+    }catch(e){}
+  }
+
+  const tx=String(observationValue(
+    pass,["transmitter","transmitter_uuid"],"")).trim();
+  const freq=Number(observationValue(
+    pass,["frequency","center_frequency"],0));
+
+  if(out) out.textContent=
+    `OBS ${observationValue(pass,["id","observation_id"],"—")} · `+
+    `${satelliteFromObservation(pass)} · `+
+    `TLE1 ${tle1?"OK":"NAV"} · TLE2 ${tle2?"OK":"NAV"} · `+
+    `TX ${tx||"NAV"} · FREQ ${freq||"NAV"}`;
+  if(!tle1 || !tle2 || !tx || !(freq>0)){
+    if(out) out.textContent="TRŪKST TLE / TX / FREQ";
+    return;
+  }
+
+  const jobs=state.remote?.jobs ||
+    state.remote?.future_observations || [];
+  let startMs=null, skipped=0;
+  btn.disabled=true;
+  if(out) out.textContent="MEKLĒ...";
+
+  try{
+    for(let n=0;n<12;n++){
+      const q=new URLSearchParams({
+        tle1,tle2,
+        lat:stationValue(trackerCurrentStation,["lat"],""),
+        lon:stationValue(trackerCurrentStation,["lng","lon"],""),
+        alt:stationValue(trackerCurrentStation,["altitude"],0),
+        horizon:stationValue(trackerCurrentStation,["min_horizon"],0),
+        hours:24
+      });
+      if(startMs!==null) q.set("start_ms",String(startMs));
+      const found=await fetchJson(`/api/next-pass?${q}`);
+      const a=Date.parse(found.aos), b=Date.parse(found.los);
+
+      const conflict=jobs.some(j=>{
+        const x=Date.parse(observationValue(j,["start","start_time"],""));
+        const y=Date.parse(observationValue(j,["end","end_time"],""));
+        return Number.isFinite(x)&&Number.isFinite(y) && a<y && b>x;
+      });
+
+      if(!conflict){
+        el("tracker-schedule-transmitter").value=tx;
+        el("tracker-schedule-start").value=utcLocal(found.aos);
+        el("tracker-schedule-end").value=utcLocal(found.los);
+        el("tracker-schedule-frequency").value=freq;
+        validateTrackerSchedule();
+        updateTrackerSchedulePreview();
+        if(out) out.textContent=
+          `PASS FOUND · MAX ${found.max.elevation}° · SKIPPED ${skipped}`;
+        return;
+      }
+      skipped++;
+      startMs=b+60000;
+    }
+    if(out) out.textContent="BRĪVS PĀRLIDOJUMS NAV ATRASTS";
+  }catch(e){
+    if(out) out.textContent=String(e.message||e);
+  }finally{
+    btn.disabled=false;
+  }
+}
+
+el("tracker-schedule-find")?.addEventListener(
+  "click",findNextTrackerPass);
+
+const trackerScheduleSubmit=el("tracker-schedule-submit");
+if(trackerScheduleSubmit)
+  trackerScheduleSubmit.addEventListener("click",async()=>{
+    if(!validateTrackerSchedule()) return;
+    const payload=updateTrackerSchedulePreview();
+    const out=el("tracker-schedule-validity");
+    trackerScheduleSubmit.disabled=true;
+    if(out) out.textContent="SENDING...";
+    try{
+      const r=await fetch("/api/observation/schedule",{
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify(payload)
+      });
+      const data=await r.json();
+      if(!r.ok) throw new Error(data.error||("HTTP "+r.status));
+      if(out) out.textContent="SCHEDULED";
+    }catch(e){
+      if(out) out.textContent=String(e.message||e);
+    }finally{
+      validateTrackerSchedule();
+    }
   });
 
 const trackerPassSelect=el("tracker-pass-select");
@@ -2083,3 +2301,6 @@ if(trackerModeNowBtn)
 if(trackerModeFullBtn)
   trackerModeFullBtn.addEventListener("click",()=>setTrackerMode("full"));
 setInterval(()=>{updateTrackerLive();updateTrackerTimeline();updateTrackerElevationNow();updateTrackerWaterfall();},1000);
+
+el("local-log-off")?.addEventListener("click",()=>setSignalLogEnabled(false));
+el("local-log-on")?.addEventListener("click",()=>setSignalLogEnabled(true));
