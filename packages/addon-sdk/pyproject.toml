@@ -1,0 +1,12 @@
+[project]
+name = "satnogs-ng-addon-sdk"
+version = "0.1.0.dev0"
+description = "Stable add-on contract for the YL3GBC SatNOGS-NG platform"
+authors = [{ name = "Arnis Armans (YL3GBC)" }]
+requires-python = "==3.14.7"
+license = "GPL-3.0-or-later"
+dependencies = []
+classifiers = ["Private :: Do Not Upload"]
+[build-system]
+requires = ["uv_build==0.12.7"]
+build-backend = "uv_build"

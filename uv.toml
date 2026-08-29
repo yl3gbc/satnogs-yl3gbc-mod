@@ -1,0 +1,4 @@
+required-version = "==0.12.7"
+python-downloads = "never"
+python-preference = "only-system"
+no-binary = true

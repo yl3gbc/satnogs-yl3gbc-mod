@@ -44,3 +44,11 @@ app/multisource-report/
 # Local historical README archive; keep on server, do not publish
 /YL3GBC_README_FILES.tar.gz
 /YL3GBC_SatNOGS_Monitor.tar.gz
+
+/toolchains/
+/.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/

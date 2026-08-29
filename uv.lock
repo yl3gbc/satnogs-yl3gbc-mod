@@ -1,0 +1,8 @@
+version = 1
+revision = 3
+requires-python = "==3.14.7"
+
+[[package]]
+name = "satnogs-ng-workspace"
+version = "0.1.0.dev0"
+source = { virtual = "." }
