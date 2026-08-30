@@ -40,7 +40,7 @@ class SatnogsNetworkClient:
             raise NetworkResponseError("SatNOGS Network jobs response must be a list")
         jobs: list[Mapping[str, object]] = []
         for item in payload:
-            if not isinstance(item, dict) or "id" not in item or "start" not in item:
+            if not isinstance(item, dict) or not isinstance(item.get("id"), int) or not isinstance(item.get("start"), str):
                 raise NetworkResponseError("SatNOGS Network returned an invalid job")
             jobs.append(item)
         return tuple(jobs)
