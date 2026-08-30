@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.27)
+project(satnogs_gr4_core LANGUAGES CXX)
+find_package(gnuradio4 CONFIG REQUIRED)
+add_executable(satnogs-gr4-core main.cpp)
+target_compile_features(satnogs-gr4-core PRIVATE cxx_std_23)
+set_target_properties(satnogs-gr4-core PROPERTIES CXX_EXTENSIONS OFF)
+target_link_libraries(satnogs-gr4-core PRIVATE gnuradio4::gnuradio-core gnuradio4::gnuradio-blocklib-core)
