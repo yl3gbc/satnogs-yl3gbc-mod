@@ -12,7 +12,9 @@ from importlib.metadata import PackageNotFoundError, version
 from satnogs_ng_addon_sdk import API_VERSION
 
 from .discovery import discover_addons
+from .network import SatnogsNetworkClient
 from .runtime import RuntimeState, StationRuntime
+from .station_config import StationConfig
 from .service import StationService
 
 def _package_version() -> str:
@@ -27,6 +29,8 @@ def _parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("doctor", help="report runtime identity and compatibility")
     commands.add_parser("addons", help="list discovered add-ons and capabilities")
+    network = commands.add_parser("network-check", help="verify read-only SatNOGS Network access")
+    network.add_argument("--env-file", type=Path, default=Path("station.env"))
     run = commands.add_parser("run", help="run the SatNOGS-NG station service")
     run.add_argument("--station-id", type=int, default=2729)
     run.add_argument("--data-dir", type=Path, default=Path.home() / ".local" / "state" / "satnogs-ng")
@@ -45,6 +49,12 @@ def _addons() -> int:
     print(json.dumps({"addons": addons}, indent=2, sort_keys=True))
     return 0
 
+def _network_check(env_file: Path) -> int:
+    config = StationConfig.from_file(env_file, {})
+    jobs = SatnogsNetworkClient(config).fetch_jobs()
+    print(json.dumps({"job_ids": [job["id"] for job in jobs], "jobs": len(jobs), "station_id": config.station_id}, sort_keys=True))
+    return 0
+
 def _run_service(station_id: int, data_dir: Path) -> int:
     runtime = StationRuntime(station_id, data_dir.expanduser().resolve())
     state = asyncio.run(StationService(runtime).run())
@@ -57,6 +67,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _doctor()
     if options.command == "addons":
         return _addons()
+    if options.command == "network-check":
+        return _network_check(options.env_file)
     if options.command == "run":
         return _run_service(options.station_id, options.data_dir)
     raise RuntimeError(f"unsupported command: {options.command}")
