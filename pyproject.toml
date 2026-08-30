@@ -4,6 +4,10 @@ version = "0.1.0.dev0"
 description = "Modernized SatNOGS client workspace for YL3GBC"
 requires-python = ">=3.14.7,<3.16"
 dependencies = ["satnogs-ng-core", "satnogs-ng-addon-sdk"]
+
+[project.optional-dependencies]
+station-journal = ["satnogs-ng-journal"]
+sdrplay-original = ["satnogs-ng-journal", "satnogs-ng-receiver-sdrplay"]
 [tool.uv]
 package = false
 [tool.uv.workspace]
@@ -13,3 +17,5 @@ exclude = ["upstream/*"]
 [tool.uv.sources]
 satnogs-ng-core = { workspace = true }
 satnogs-ng-addon-sdk = { workspace = true }
+satnogs-ng-journal = { workspace = true }
+satnogs-ng-receiver-sdrplay = { workspace = true }

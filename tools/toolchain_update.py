@@ -54,6 +54,7 @@ def installed_uv() -> Version:
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Update SatNOGS-NG source-built toolchain")
     parser.add_argument("--apply", action="store_true", help="build and activate newer stable releases")
+    parser.add_argument("--profile", choices=("core", "station-journal", "sdrplay-original"), default="core", help="select independently installed workspace add-ons")
     return parser
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -69,7 +70,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if uv_latest > uv_installed:
             install_uv(str(uv_latest))
         python_executable = build_python(str(python_latest))
-        sync_workspace(python_executable)
+        sync_workspace(python_executable, options.profile)
         print(f"PYTHON_ACTIVE={python_executable}")
         print(f"UV_ACTIVE={installed_uv()}")
         print("TOOLCHAIN_APPLY: OK")

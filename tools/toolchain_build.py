@@ -21,14 +21,21 @@ def install_uv(version: str) -> None:
         raise RuntimeError("cargo is not available")
     _run((cargo, "install", "--locked", "--force", "--version", version, "uv"))
 
-def sync_workspace(python: Path) -> None:
+def sync_workspace(python: Path, profile: str = "core") -> None:
+    profiles = {"core": (), "station-journal": ("station-journal",), "sdrplay-original": ("sdrplay-original",)}
+    extras = profiles.get(profile)
+    if extras is None:
+        raise ValueError(f"unsupported workspace profile: {profile}")
     uv = shutil.which("uv")
     if uv is None:
         raise RuntimeError("uv is not available")
     env = os.environ.copy()
     env["UV_PYTHON"] = str(python)
+    command = [uv, "sync"]
+    for extra in extras:
+        command.extend(("--extra", extra))
     _run((uv, "lock", "--upgrade"), cwd=ROOT, env=env)
-    _run((uv, "sync", "--all-packages"), cwd=ROOT, env=env)
+    _run(tuple(command), cwd=ROOT, env=env)
 
 def _activate_python(prefix: Path) -> None:
     current = TOOLCHAINS / "prefix" / "python-current"

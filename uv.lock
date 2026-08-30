@@ -7,7 +7,7 @@ members = [
     "satnogs-ng-addon-sdk",
     "satnogs-ng-core",
     "satnogs-ng-journal",
-    "satnogs-ng-receiver-rsp1a",
+    "satnogs-ng-receiver-sdrplay",
     "satnogs-ng-workspace",
 ]
 
@@ -39,9 +39,9 @@ dependencies = [
 requires-dist = [{ name = "satnogs-ng-addon-sdk", editable = "packages/addon-sdk" }]
 
 [[package]]
-name = "satnogs-ng-receiver-rsp1a"
+name = "satnogs-ng-receiver-sdrplay"
 version = "0.1.0.dev0"
-source = { editable = "addons/receiver-rsp1a" }
+source = { editable = "addons/receiver-sdrplay" }
 dependencies = [
     { name = "satnogs-ng-addon-sdk" },
 ]
@@ -58,8 +58,21 @@ dependencies = [
     { name = "satnogs-ng-core" },
 ]
 
+[package.optional-dependencies]
+sdrplay-original = [
+    { name = "satnogs-ng-journal" },
+    { name = "satnogs-ng-receiver-sdrplay" },
+]
+station-journal = [
+    { name = "satnogs-ng-journal" },
+]
+
 [package.metadata]
 requires-dist = [
     { name = "satnogs-ng-addon-sdk", editable = "packages/addon-sdk" },
     { name = "satnogs-ng-core", editable = "packages/core" },
+    { name = "satnogs-ng-journal", marker = "extra == 'sdrplay-original'", editable = "addons/station-journal" },
+    { name = "satnogs-ng-journal", marker = "extra == 'station-journal'", editable = "addons/station-journal" },
+    { name = "satnogs-ng-receiver-sdrplay", marker = "extra == 'sdrplay-original'", editable = "addons/receiver-sdrplay" },
 ]
+provides-extras = ["station-journal", "sdrplay-original"]

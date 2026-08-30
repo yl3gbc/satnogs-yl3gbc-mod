@@ -6,9 +6,9 @@ import subprocess
 
 from satnogs_ng_addon_sdk import AddonManifest, AddonState, ReceiverDescriptor, ReceiverRequest, RuntimeContext, StationEvent
 
-class Rsp1aAddon:
-    _manifest = AddonManifest(name="receiver-rsp1a", version="0.1.0.dev0", capabilities=("receiver.sdrplay.rsp1a", "receiver.soapy"))
-    _descriptor = ReceiverDescriptor(identifier="rsp1a", driver="sdrplay", model="SDRplay RSP1A", architectures=("x86_64",))
+class SdrplayReceiverAddon:
+    _manifest = AddonManifest(name="receiver-sdrplay", version="0.1.0.dev0", capabilities=("receiver.sdrplay.original", "receiver.soapy"))
+    _descriptor = ReceiverDescriptor(identifier="sdrplay", driver="sdrplay", model="SDRplay RSP family", architectures=("x86_64", "aarch64", "armv7l"))
     def __init__(self) -> None:
         self._state = AddonState.CREATED
         self._available = False
@@ -26,10 +26,10 @@ class Rsp1aAddon:
         return self._available
     def validate(self, request: ReceiverRequest) -> None:
         if not self._available:
-            raise RuntimeError("SDRplay RSP1A is not available")
+            raise RuntimeError("SDRplay RSP receiver is not available")
     async def start(self, context: RuntimeContext) -> None:
         if self._state not in {AddonState.CREATED, AddonState.STOPPED}:
-            raise RuntimeError(f"RSP1A add-on cannot start from {self._state}")
+            raise RuntimeError(f"SDRplay add-on cannot start from {self._state}")
         self._state = AddonState.STARTING
         try:
             result = await asyncio.to_thread(_probe, self._descriptor)
@@ -45,7 +45,7 @@ class Rsp1aAddon:
             self._state = AddonState.STOPPED
             return
         if self._state is not AddonState.RUNNING:
-            raise RuntimeError(f"RSP1A add-on cannot stop from {self._state}")
+            raise RuntimeError(f"SDRplay add-on cannot stop from {self._state}")
         self._state = AddonState.STOPPING
         self._available = False
         self._state = AddonState.STOPPED
@@ -65,5 +65,5 @@ def _probe(descriptor: ReceiverDescriptor) -> dict[str, object]:
     available = completed.returncode == 0 and "sdrplay" in output.lower() and "no devices found" not in output.lower()
     return {"available": available, "receiver": descriptor.identifier, "soapy_device": descriptor.soapy_device(), "reason": "detected" if available else "not-detected", "machine": machine, "returncode": completed.returncode, "diagnostic": output[-2000:]}
 
-def addon_factory() -> Rsp1aAddon:
-    return Rsp1aAddon()
+def addon_factory() -> SdrplayReceiverAddon:
+    return SdrplayReceiverAddon()
