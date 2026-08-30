@@ -1,0 +1,14 @@
+[project]
+name = "satnogs-ng-journal"
+version = "0.1.0.dev0"
+description = "Durable daily station journal for YL3GBC SatNOGS-NG"
+authors = [{ name = "Arnis Armans (YL3GBC)" }]
+requires-python = ">=3.14.7,<3.16"
+license = "GPL-3.0-or-later"
+dependencies = ["satnogs-ng-addon-sdk"]
+classifiers = ["Private :: Do Not Upload"]
+[project.entry-points."satnogs_ng.addons"]
+journal = "satnogs_ng_journal:addon_factory"
+[build-system]
+requires = ["uv_build>=0.12.7"]
+build-backend = "uv_build"

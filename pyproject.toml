@@ -2,7 +2,7 @@
 name = "satnogs-ng-workspace"
 version = "0.1.0.dev0"
 description = "Modernized SatNOGS client workspace for YL3GBC"
-requires-python = "==3.14.7"
+requires-python = ">=3.14.7,<3.16"
 dependencies = ["satnogs-ng-core", "satnogs-ng-addon-sdk"]
 [tool.uv]
 package = false
