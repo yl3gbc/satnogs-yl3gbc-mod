@@ -12,10 +12,15 @@ from importlib.metadata import PackageNotFoundError, version
 from satnogs_ng_addon_sdk import API_VERSION
 
 from .discovery import discover_addons
+from .job_poller import NetworkJobPoller
+from .native_gr4 import NativeGr4Service
 from .network import SatnogsNetworkClient
+from .network_planning import NetworkPlanningService
 from .runtime import RuntimeState, StationRuntime
 from .station_config import StationConfig
 from .service import StationService
+
+_DEFAULT_GR4_EXECUTABLE = Path(__file__).resolve().parents[4] / "toolchains/prefix/satnogs-ng/bin/satnogs-gr4-core"
 
 def _package_version() -> str:
     try:
@@ -31,6 +36,11 @@ def _parser() -> argparse.ArgumentParser:
     commands.add_parser("addons", help="list discovered add-ons and capabilities")
     network = commands.add_parser("network-check", help="verify read-only SatNOGS Network access")
     network.add_argument("--env-file", type=Path, default=Path("station.env"))
+    dry = commands.add_parser("run-dry", help="run network planning without observation execution")
+    dry.add_argument("--env-file", type=Path, default=Path("station.env"))
+    dry.add_argument("--data-dir", type=Path, default=Path.home() / ".local" / "state" / "satnogs-ng")
+    dry.add_argument("--gr4-executable", type=Path, default=_DEFAULT_GR4_EXECUTABLE)
+    dry.add_argument("--poll-interval", type=float, default=60.0)
     run = commands.add_parser("run", help="run the SatNOGS-NG station service")
     run.add_argument("--station-id", type=int, default=2729)
     run.add_argument("--data-dir", type=Path, default=Path.home() / ".local" / "state" / "satnogs-ng")
@@ -55,6 +65,16 @@ def _network_check(env_file: Path) -> int:
     print(json.dumps({"job_ids": [job["id"] for job in jobs], "jobs": len(jobs), "station_id": config.station_id}, sort_keys=True))
     return 0
 
+def _run_dry(env_file: Path, data_dir: Path, gr4_executable: Path, poll_interval: float) -> int:
+    config = StationConfig.from_file(env_file, {})
+    planning = NetworkPlanningService(NetworkJobPoller(SatnogsNetworkClient(config), poll_interval))
+    native = NativeGr4Service(gr4_executable.expanduser().resolve())
+    runtime = StationRuntime(config.station_id, data_dir.expanduser().resolve(), native_gr4=native, network_planning=planning)
+    state = asyncio.run(StationService(runtime).run())
+    report = {"jobs": len(planning.schedule.jobs), "network_planning": planning.state, "state": state, "station_id": config.station_id}
+    print(json.dumps(report, sort_keys=True))
+    return 0 if state is RuntimeState.STOPPED else 2
+
 def _run_service(station_id: int, data_dir: Path) -> int:
     runtime = StationRuntime(station_id, data_dir.expanduser().resolve())
     state = asyncio.run(StationService(runtime).run())
@@ -69,6 +89,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _addons()
     if options.command == "network-check":
         return _network_check(options.env_file)
+    if options.command == "run-dry":
+        return _run_dry(options.env_file, options.data_dir, options.gr4_executable, options.poll_interval)
     if options.command == "run":
         return _run_service(options.station_id, options.data_dir)
     raise RuntimeError(f"unsupported command: {options.command}")
