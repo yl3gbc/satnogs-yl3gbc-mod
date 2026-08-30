@@ -7,6 +7,7 @@ from satnogs_ng_addon_sdk import RuntimeContext, StationEvent
 
 from .discovery import discover_addons
 from .event_bus import EventBus
+from .native_gr4 import NativeGr4Service, NativeGr4State
 from .registry import AddonRegistry
 from .supervisor import AddonSupervisor
 
@@ -19,11 +20,12 @@ class RuntimeState(StrEnum):
     FAILED = "failed"
 
 class StationRuntime:
-    def __init__(self, station_id: int, data_dir: Path, configuration: Mapping[str, object] | None = None) -> None:
+    def __init__(self, station_id: int, data_dir: Path, configuration: Mapping[str, object] | None = None, native_gr4: NativeGr4Service | None = None) -> None:
         self._events = EventBus()
         self._registry: AddonRegistry = discover_addons()
         self._supervisor = AddonSupervisor(self._registry)
         self._context = RuntimeContext(station_id, data_dir, self._events, configuration or {})
+        self._native_gr4 = native_gr4 or NativeGr4Service.from_environment()
         self._state = RuntimeState.CREATED
     @property
     def state(self) -> RuntimeState:
@@ -32,6 +34,9 @@ class StationRuntime:
     def events(self) -> EventBus:
         return self._events
     @property
+    def native_gr4_state(self) -> NativeGr4State:
+        return self._native_gr4.state
+    @property
     def addon_names(self) -> tuple[str, ...]:
         return tuple(manifest.name for manifest in self._registry.manifests())
     async def start(self) -> None:
@@ -39,15 +44,24 @@ class StationRuntime:
             raise RuntimeError(f"runtime cannot start from {self._state}")
         self._state = RuntimeState.STARTING
         try:
+            await self._native_gr4.start()
             await self._supervisor.start_all(self._context)
             self._state = RuntimeState.RUNNING
-            await self._events.publish(StationEvent("station.runtime.started", {"station_id": self._context.station_id, "addons": self.addon_names}))
+            await self._events.publish(StationEvent("station.runtime.started", {"station_id": self._context.station_id, "addons": self.addon_names, "native_gr4": self.native_gr4_state}))
         except Exception as error:
-            self._state = RuntimeState.FAILED
+            cleanup_errors: list[Exception] = []
             try:
                 await self._supervisor.stop_all()
-            except Exception as shutdown_error:
-                raise ExceptionGroup("station runtime startup failed", [error, shutdown_error]) from error
+            except Exception as cleanup_error:
+                cleanup_errors.append(cleanup_error)
+            if self._native_gr4.state is NativeGr4State.RUNNING:
+                try:
+                    await self._native_gr4.stop()
+                except Exception as cleanup_error:
+                    cleanup_errors.append(cleanup_error)
+            self._state = RuntimeState.FAILED
+            if cleanup_errors:
+                raise ExceptionGroup("station runtime startup failed", [error, *cleanup_errors]) from error
             raise
     async def stop(self) -> None:
         if self._state in {RuntimeState.CREATED, RuntimeState.STOPPED}:
@@ -63,6 +77,10 @@ class StationRuntime:
             errors.append(error)
         try:
             await self._supervisor.stop_all()
+        except Exception as error:
+            errors.append(error)
+        try:
+            await self._native_gr4.stop()
         except Exception as error:
             errors.append(error)
         self._state = RuntimeState.FAILED if errors else RuntimeState.STOPPED
