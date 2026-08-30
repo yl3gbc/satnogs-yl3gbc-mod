@@ -1,0 +1,2 @@
+Sphinx>=9,<10
+sphinx_rtd_theme>=3.1,<4

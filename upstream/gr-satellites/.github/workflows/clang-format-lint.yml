@@ -1,0 +1,15 @@
+name: clang-format lint
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v7
+    - name: Run clang-format
+      run: |
+        find . -name '*.cpp' -o -name '*.hpp' -o -name '*.h' -o -name '*.cc' -o -name '*.c' | \
+        xargs -exec clang-format -Werror --dry-run
