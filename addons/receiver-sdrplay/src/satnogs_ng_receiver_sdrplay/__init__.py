@@ -1,8 +1,10 @@
 from __future__ import annotations
 import asyncio
+import os
 import platform
 import shutil
 import subprocess
+from pathlib import Path
 
 from satnogs_ng_addon_sdk import AddonManifest, AddonState, ReceiverDescriptor, ReceiverRequest, RuntimeContext, StationEvent
 
@@ -50,11 +52,17 @@ class SdrplayReceiverAddon:
         self._available = False
         self._state = AddonState.STOPPED
 
+def _find_soapysdrutil() -> str | None:
+    candidate = Path(__file__).resolve().parents[4] / "toolchains/prefix/soapysdr/bin/SoapySDRUtil"
+    if candidate.is_file() and os.access(candidate, os.X_OK):
+        return str(candidate)
+    return shutil.which("SoapySDRUtil")
+
 def _probe(descriptor: ReceiverDescriptor) -> dict[str, object]:
     machine = platform.machine()
     if machine not in descriptor.architectures:
         return {"available": False, "receiver": descriptor.identifier, "reason": "unsupported-architecture", "machine": machine}
-    utility = shutil.which("SoapySDRUtil")
+    utility = _find_soapysdrutil()
     if utility is None:
         return {"available": False, "receiver": descriptor.identifier, "reason": "soapysdrutil-not-found", "machine": machine}
     try:
