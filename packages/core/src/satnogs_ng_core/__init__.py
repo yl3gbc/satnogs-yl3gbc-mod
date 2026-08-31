@@ -1,3 +1,4 @@
+from .decoder_plan import StandardDecoderPlan, supported_decoder_modes
 from .discovery import ADDON_ENTRY_POINT_GROUP, AddonDiscoveryError, discover_addons
 from .event_bus import EventBus, EventHandler, Subscription
 from .job_poller import JobDelta, NetworkJobPoller
@@ -15,4 +16,4 @@ from .station_config import StationConfig
 from .station_env import StationEnvironmentError, load_env, parse_env
 from .supervisor import AddonSupervisor
 
-__all__ = ("ADDON_ENTRY_POINT_GROUP", "AddonDiscoveryError", "AddonRegistry", "AddonSupervisor", "EventBus", "EventHandler", "JobDelta", "LockedObservationExecutor", "NativeGr4Service", "NativeGr4State", "NetworkJobPoller", "NetworkPlanningService", "NetworkPlanningState", "NetworkResponseError", "ObservationExecutionBlocked", "ObservationExecutionMode", "ObservationExecutor", "ObservationJob", "ObservationJobError", "ObservationPlanError", "ObservationReceiverPlan", "ObservationSchedule", "OFFICIAL_NETWORK_API_URL", "RuntimeState", "SatnogsNetworkClient", "ScheduleDelta", "StationConfig", "StationEnvironmentError", "StationRuntime", "StationService", "Subscription", "discover_addons", "load_env", "parse_env")
+__all__ = ("ADDON_ENTRY_POINT_GROUP", "AddonDiscoveryError", "AddonRegistry", "AddonSupervisor", "EventBus", "EventHandler", "JobDelta", "LockedObservationExecutor", "NativeGr4Service", "NativeGr4State", "NetworkJobPoller", "NetworkPlanningService", "NetworkPlanningState", "NetworkResponseError", "ObservationExecutionBlocked", "ObservationExecutionMode", "ObservationExecutor", "ObservationJob", "ObservationJobError", "ObservationPlanError", "ObservationReceiverPlan", "ObservationSchedule", "OFFICIAL_NETWORK_API_URL", "RuntimeState", "SatnogsNetworkClient", "ScheduleDelta", "StandardDecoderPlan", "StationConfig", "StationEnvironmentError", "StationRuntime", "StationService", "Subscription", "discover_addons", "load_env", "parse_env", "supported_decoder_modes")
