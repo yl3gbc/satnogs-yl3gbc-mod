@@ -42,7 +42,8 @@ def _parser() -> argparse.ArgumentParser:
     dry.add_argument("--gr4-executable", type=Path, default=_DEFAULT_GR4_EXECUTABLE)
     dry.add_argument("--poll-interval", type=float, default=60.0)
     run = commands.add_parser("run", help="run the SatNOGS-NG station service")
-    run.add_argument("--station-id", type=int, default=2729)
+    run.add_argument("--env-file", type=Path, default=Path("station.env"))
+    run.add_argument("--gr4-executable", type=Path, default=_DEFAULT_GR4_EXECUTABLE)
     run.add_argument("--data-dir", type=Path, default=Path.home() / ".local" / "state" / "satnogs-ng")
     return parser
 
@@ -75,10 +76,12 @@ def _run_dry(env_file: Path, data_dir: Path, gr4_executable: Path, poll_interval
     print(json.dumps(report, sort_keys=True))
     return 0 if state is RuntimeState.STOPPED else 2
 
-def _run_service(station_id: int, data_dir: Path) -> int:
-    runtime = StationRuntime(station_id, data_dir.expanduser().resolve())
+def _run_service(env_file: Path, data_dir: Path, gr4_executable: Path) -> int:
+    config = StationConfig.from_file(env_file, {})
+    native = NativeGr4Service(gr4_executable.expanduser().resolve())
+    runtime = StationRuntime(config.station_id, data_dir.expanduser().resolve(), native_gr4=native)
     state = asyncio.run(StationService(runtime).run())
-    print(json.dumps({"state": state, "station_id": station_id}, sort_keys=True))
+    print(json.dumps({"state": state, "station_id": config.station_id}, sort_keys=True))
     return 0 if state is RuntimeState.STOPPED else 2
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -92,5 +95,5 @@ def main(argv: Sequence[str] | None = None) -> int:
     if options.command == "run-dry":
         return _run_dry(options.env_file, options.data_dir, options.gr4_executable, options.poll_interval)
     if options.command == "run":
-        return _run_service(options.station_id, options.data_dir)
+        return _run_service(options.env_file, options.data_dir, options.gr4_executable)
     raise RuntimeError(f"unsupported command: {options.command}")
