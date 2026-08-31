@@ -4,6 +4,7 @@ import asyncio
 from enum import StrEnum
 
 from .job_poller import JobDelta, NetworkJobPoller
+from .observation_execution import LockedObservationExecutor, ObservationExecutionMode
 from .observation_schedule import ObservationSchedule
 
 class NetworkPlanningState(StrEnum):
@@ -18,6 +19,7 @@ class NetworkPlanningService:
     def __init__(self, poller: NetworkJobPoller, schedule: ObservationSchedule | None = None) -> None:
         self._poller = poller
         self._schedule = schedule or ObservationSchedule()
+        self._executor = LockedObservationExecutor()
         self._state = NetworkPlanningState.CREATED
         self._last_delta: JobDelta | None = None
         self._stop: asyncio.Event | None = None
@@ -35,6 +37,16 @@ class NetworkPlanningService:
     @property
     def last_delta(self) -> JobDelta | None:
         return self._last_delta
+    @property
+    def execution_mode(self) -> ObservationExecutionMode:
+        return self._executor.mode
+
+    async def execute(self, job_id: int) -> None:
+        job = next((item for item in self._schedule.jobs if item.id == job_id), None)
+        if job is None:
+            raise KeyError(f"unknown observation job: {job_id}")
+        await self._executor.execute(job)
+
 
     async def _run(self) -> None:
         assert self._stop is not None and self._ready is not None
