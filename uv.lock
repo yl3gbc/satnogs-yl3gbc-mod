@@ -60,7 +60,6 @@ dependencies = [
 
 [package.optional-dependencies]
 sdrplay-original = [
-    { name = "satnogs-ng-journal" },
     { name = "satnogs-ng-receiver-sdrplay" },
 ]
 station-journal = [
@@ -71,7 +70,6 @@ station-journal = [
 requires-dist = [
     { name = "satnogs-ng-addon-sdk", editable = "packages/addon-sdk" },
     { name = "satnogs-ng-core", editable = "packages/core" },
-    { name = "satnogs-ng-journal", marker = "extra == 'sdrplay-original'", editable = "addons/station-journal" },
     { name = "satnogs-ng-journal", marker = "extra == 'station-journal'", editable = "addons/station-journal" },
     { name = "satnogs-ng-receiver-sdrplay", marker = "extra == 'sdrplay-original'", editable = "addons/receiver-sdrplay" },
 ]
