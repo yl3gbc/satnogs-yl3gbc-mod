@@ -11,6 +11,13 @@ from .station_env import StationEnvironmentError, load_env
 
 _REQUIRED = ("SATNOGS_API_TOKEN", "SATNOGS_ARTIFACTS_API_TOKEN", "SATNOGS_STATION_ELEV", "SATNOGS_STATION_ID", "SATNOGS_STATION_LAT", "SATNOGS_STATION_LON", "SATNOGS_ARTIFACTS_ENABLED", "SATNOGS_SOAPY_RX_DEVICE", "SATNOGS_ANTENNA", "SATNOGS_LOG_LEVEL", "SATNOGS_RX_SAMP_RATE", "SATNOGS_RF_GAIN", "SATNOGS_PPM_ERROR", "GR_SATELLITES_ENABLED", "GR_SATELLITES_APP", "GR_SATELLITES_KEEPLOGS", "UDP_DUMP_HOST")
 _SUPPORTED = _REQUIRED
+_RECEIVER_REQUIRED = (
+    "SATNOGS_SOAPY_RX_DEVICE",
+    "SATNOGS_ANTENNA",
+    "SATNOGS_RX_SAMP_RATE",
+    "SATNOGS_RF_GAIN",
+    "SATNOGS_PPM_ERROR",
+)
 
 def _number(name: str, value: str) -> float:
     try: result = float(value)
@@ -69,8 +76,17 @@ class StationConfig:
         return cls(values["SATNOGS_API_TOKEN"], values["SATNOGS_ARTIFACTS_API_TOKEN"], elevation, station_id, latitude, longitude, _boolean("SATNOGS_ARTIFACTS_ENABLED", values["SATNOGS_ARTIFACTS_ENABLED"]), values["SATNOGS_SOAPY_RX_DEVICE"], values["SATNOGS_ANTENNA"], values["SATNOGS_LOG_LEVEL"], sample_rate, gain, ppm, _boolean("GR_SATELLITES_ENABLED", values["GR_SATELLITES_ENABLED"]), values["GR_SATELLITES_APP"], _boolean("GR_SATELLITES_KEEPLOGS", values["GR_SATELLITES_KEEPLOGS"]), values["UDP_DUMP_HOST"])
 
     @classmethod
-    def from_file(cls, path: Path, environ: Mapping[str, str] | None = None) -> "StationConfig":
+    def from_files(cls, path: Path, receiver_path: Path | None = None, environ: Mapping[str, str] | None = None) -> "StationConfig":
         values = dict(load_env(path))
+        if receiver_path is not None:
+            receiver = dict(load_env(receiver_path))
+            unsupported = tuple(key for key in receiver if key not in _RECEIVER_REQUIRED)
+            if unsupported:
+                raise StationEnvironmentError(f"unsupported receiver ENV variables: {', '.join(unsupported)}")
+            missing = tuple(key for key in _RECEIVER_REQUIRED if key not in receiver)
+            if missing:
+                raise StationEnvironmentError(f"missing receiver ENV variables: {', '.join(missing)}")
+            values.update(receiver)
         active = os.environ if environ is None else environ
         for key in _SUPPORTED:
             if key in active:
@@ -78,3 +94,7 @@ class StationConfig:
                     raise StationEnvironmentError(f"active process ENV value must not be empty: {key}")
                 values[key] = active[key]
         return cls.from_values(values)
+
+    @classmethod
+    def from_file(cls, path: Path, environ: Mapping[str, str] | None = None) -> "StationConfig":
+        return cls.from_files(path, None, environ)
