@@ -52,3 +52,7 @@ __pycache__/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+/upstream/airspyone_host/
+/upstream/SoapyAirspy/
+/upstream/rtl-sdr/
+/upstream/SoapyRTLSDR/
