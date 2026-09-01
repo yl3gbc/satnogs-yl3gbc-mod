@@ -2,6 +2,7 @@ from __future__ import annotations
 import asyncio
 import os
 import platform
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -52,6 +53,18 @@ class SdrplayReceiverAddon:
         self._available = False
         self._state = AddonState.STOPPED
 
+def _sanitize_diagnostic(value: str) -> str:
+    value = re.sub(
+        r"(?i)((?:serial(?: number)?|serno)\s*[=:]\s*)[^\s,]+",
+        r"\1<REDACTED>",
+        value,
+    )
+    return re.sub(
+        r"(?im)^(\s*label\s*=\s*SDRplay.*?\bRSP[A-Za-z0-9-]*)\s+\S+\s*$",
+        r"\1 <REDACTED>",
+        value,
+    )
+
 def _find_soapysdrutil() -> str | None:
     candidate = Path(__file__).resolve().parents[4] / "toolchains/prefix/soapysdr/bin/SoapySDRUtil"
     if candidate.is_file() and os.access(candidate, os.X_OK):
@@ -69,7 +82,7 @@ def _probe(descriptor: ReceiverDescriptor) -> dict[str, object]:
         completed = subprocess.run((utility, "--find=driver=sdrplay"), check=False, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=20)
     except subprocess.TimeoutExpired:
         return {"available": False, "receiver": descriptor.identifier, "reason": "probe-timeout", "machine": machine}
-    output = (completed.stdout + "\n" + completed.stderr).strip()
+    output = _sanitize_diagnostic((completed.stdout + "\n" + completed.stderr).strip())
     available = completed.returncode == 0 and "sdrplay" in output.lower() and "no devices found" not in output.lower()
     return {"available": available, "receiver": descriptor.identifier, "soapy_device": descriptor.soapy_device(), "reason": "detected" if available else "not-detected", "machine": machine, "returncode": completed.returncode, "diagnostic": output[-2000:]}
 
