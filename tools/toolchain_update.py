@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from urllib.request import Request, urlopen
 
-from toolchain_build import build_python, install_uv, sync_workspace
+from toolchain_build import build_python, build_standard_sdr, install_uv, sync_workspace
 
 _STABLE = re.compile(r"(\d+)\.(\d+)\.(\d+)")
 
@@ -54,6 +54,7 @@ def installed_uv() -> Version:
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Update SatNOGS-NG source-built toolchain")
     parser.add_argument("--apply", action="store_true", help="build and activate newer stable releases")
+    parser.add_argument("--standard-sdr", action="store_true", help="update and build official RTL-SDR and Airspy source stacks")
     parser.add_argument("--profile", choices=("core", "station-journal", "sdrplay-original"), default="core", help="select independently installed workspace add-ons")
     return parser
 
@@ -71,6 +72,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             install_uv(str(uv_latest))
         python_executable = build_python(str(python_latest))
         sync_workspace(python_executable, options.profile)
+        if options.standard_sdr:
+            build_standard_sdr()
         print(f"PYTHON_ACTIVE={python_executable}")
         print(f"UV_ACTIVE={installed_uv()}")
         print("TOOLCHAIN_APPLY: OK")
