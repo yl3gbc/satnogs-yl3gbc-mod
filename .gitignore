@@ -45,3 +45,4 @@ app/multisource-report/
 /YL3GBC_README_FILES.tar.gz
 /YL3GBC_SatNOGS_Monitor.tar.gz
 addons/sdrplay/*.run
+toolchains/runtime/
