@@ -1,3 +1,6 @@
 [submodule "addons/soniks-satyaml/satyaml"]
 	path = addons/soniks-satyaml/satyaml
 	url = https://gitlab.com/space-education-development/soniks/soniks-satyaml.git
+[submodule "addons/lora/gr-lora-soniks"]
+	path = addons/lora/gr-lora-soniks
+	url = https://gitlab.com/space-education-development/soniks/client/gr-lora-soniks.git
