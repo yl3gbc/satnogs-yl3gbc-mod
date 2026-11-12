@@ -4,3 +4,13 @@
 [submodule "addons/lora/gr-lora-soniks"]
 	path = addons/lora/gr-lora-soniks
 	url = https://gitlab.com/space-education-development/soniks/client/gr-lora-soniks.git
+[submodule "addons/soniks-flowgraphs/soniks-flowgraphs"]
+	path = addons/soniks-flowgraphs/soniks-flowgraphs
+	url = https://gitlab.com/space-education-development/soniks/client/soniks-flowgraphs.git
+[submodule "addons/soniks-flowgraphs/gr-soniks"]
+	path = addons/soniks-flowgraphs/gr-soniks
+	url = https://gitlab.com/space-education-development/soniks/client/gr-soniks.git
+[submodule "addons/soniks-airspy/SoapyAirspy"]
+	path = addons/soniks-airspy/SoapyAirspy
+	url = https://gitlab.com/space-education-development/soniks/client/SoapyAirspy.git
+	branch = soniks
