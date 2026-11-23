@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+import getpass, json, sys, urllib.error, urllib.request
+
+USER = "yl3gbc"
+REPO = "yl3gbc/satnogs-client"
+SHORT = "SatNOGS client 2.2 with YL3GBC add-ons: SONIKS decoder chains, USP decoding, SONIKS-style waterfall"
+FULL = """# SatNOGS client 2.2 with YL3GBC add-ons
+
+Official SatNOGS client **2.2** (upstream commit `3638568`) with add-ons by YL3GBC.
+Source: https://github.com/yl3gbc/satnogs-yl3gbc-mod (branch `upstream-addons`)
+
+## Add-ons included
+
+| Add-on | What it does |
+|---|---|
+| soniks-flowgraphs | Decoder flowgraphs and flowgraph dispatcher from SONIKS |
+| soniks-satyaml | SONIKS satellite definitions for gr_satellites |
+| usp-ladder | USP decoding |
+| lora | LoRa decoder |
+| grsat-samprate | gr_satellites gets the IQ sample rate from the flowgraph dispatcher, as in SONIKS; logs mode, baud, NORAD and sample rate |
+| waterfall-soniks | Waterfall scale, contrast and colours as in SONIKS |
+| gr-satellites | gr-satellites built from the latest upstream source (github.com/daniestevez/gr-satellites) |
+| soniks-airspy | SoapyAirspy module built from source, replaces the Debian Airspy Soapy module |
+| gnuradio-prefs | Presets the GNU Radio buffer factory, no shmat warning on first run |
+| matplotlib-fix | Removes Debian's `mpl_toolkits/__init__.py` so matplotlib's mpl_toolkits import works |
+
+SDRplay (RSP1A) is **not** included.
+
+## Usage
+
+Pull the image:
+
+    docker pull yl3gbc/satnogs-client:addons
+
+In `docker-compose.yml`:
+
+    image: yl3gbc/satnogs-client:addons
+
+Station settings go in `station.env`, as for the official client.
+"""
+
+
+def call(method, url, data, token=None):
+    req = urllib.request.Request(url, data=json.dumps(data).encode(), method=method,
+                                 headers={"Content-Type": "application/json"})
+    if token:
+        req.add_header("Authorization", "Bearer " + token)
+    try:
+        with urllib.request.urlopen(req) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e:
+        sys.exit(f"{method} {url}: {e.code} {e.read().decode()[:300]}")
+
+
+def saved_secret():
+    import base64, os
+    try:
+        a = json.load(open(os.path.expanduser("~/.docker/config.json")))["auths"]["https://index.docker.io/v1/"]["auth"]
+    except (OSError, KeyError):
+        return None
+    u, sec = base64.b64decode(a).decode().split(":", 1)
+    return sec if u == USER else None
+
+
+secret = saved_secret() or getpass.getpass("Docker Hub token: ")
+tok = call("POST", "https://hub.docker.com/v2/auth/token",
+           {"identifier": USER, "secret": secret})["access_token"]
+r = call("PATCH", f"https://hub.docker.com/v2/repositories/{REPO}/",
+         {"description": SHORT, "full_description": FULL}, tok)
+print("OK:", r.get("description"))
