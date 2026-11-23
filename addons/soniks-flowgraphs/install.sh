@@ -7,7 +7,10 @@ for b in genesis_deframer geoscan_uslp_deframer; do
     grep -q "from .$b import $b" "$SAT/__init__.py" || echo "from .$b import $b" >> "$SAT/__init__.py"
     install -m 644 "$D/gr-soniks/grc/satnogs_$b.block.yml" /usr/share/gnuradio/grc/blocks/
 done
-sed -i '/lora_decoder\.grc/d' "$D/soniks-flowgraphs/satellites/CMakeLists.txt"
+case " $ADDONS " in
+    *" lora "*) ;;
+    *) sed -i '/lora_decoder\.grc/d' "$D/soniks-flowgraphs/satellites/CMakeLists.txt" ;;
+esac
 apt-get update
 apt-get install -qy --no-install-recommends cmake g++ make
 cmake -S "$D/soniks-flowgraphs" -B /tmp/sfg-build -DCMAKE_INSTALL_PREFIX=/usr
