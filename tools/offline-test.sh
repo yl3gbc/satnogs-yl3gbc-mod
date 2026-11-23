@@ -6,6 +6,7 @@ EXTRA=""
 SATDIR=/usr/local/lib/python3.11/dist-packages/satellites/satyaml
 CONV="import soundfile as sf, sys; d, r = sf.read(sys.argv[1]); d = d if d.ndim == 1 else d[:, 0]; sf.write('/data/in.wav', d, r, subtype='PCM_16'); print(r)"
 JGET="import sys, json; d = json.load(sys.stdin); print(next((str(d[k]) for k in sys.argv[1:] if d.get(k)), ''))"
+mkdir -p "$BASE/done"
 for OGG in "$BASE"/inbox/*.ogg; do
     [ -f "$OGG" ] || continue
     F=$(basename "$OGG")
@@ -20,7 +21,7 @@ for OGG in "$BASE"/inbox/*.ogg; do
     [ -z "$NORAD" ] && { echo "$F: NORAD not found"; continue; }
     OUT="$BASE/results/$ID"
     mkdir -p "$OUT"
-    RATE=$(docker run --rm -v "$BASE/inbox":/in -v "$OUT":/data --entrypoint python3 satnogs-client:addons -c "$CONV" "/in/$F") || continue
+    RATE=$(docker run --rm --user "$(id -u):$(id -g)" -v "$BASE/inbox":/in -v "$OUT":/data --entrypoint python3 satnogs-client:addons -c "$CONV" "/in/$F") || continue
     SAT="$NORAD"
     if ! docker run --rm --entrypoint sh satnogs-client:addons -c "grep -qlw 'norad: $NORAD' $SATDIR/*.yml"; then
         SAT=""
@@ -39,14 +40,14 @@ for OGG in "$BASE"/inbox/*.ogg; do
                 echo "$ID: no satyaml for $NORAD, generic FSK $BAUD $FR" ;;
         esac
     fi
-    for SYS in satnogs:satnogs-client:addons soniks:satnogs-soniks-client:3.0.1; do
+    for SYS in satnogs:satnogs-client:addons soniks:satnogs-soniks-client:3.0.3; do
         NAME=${SYS%%:*}
         IMAGE=${SYS#*:}
         if [ -z "$SAT" ]; then
             echo "$ID NORAD $NORAD $NAME: satellite not found" | tee -a "$OUT/summary.txt"
             continue
         fi
-        docker run --rm -v "$OUT":/data --entrypoint gr_satellites "$IMAGE" "$SAT" \
+        docker run --rm --user "$(id -u):$(id -g)" -v "$OUT":/data --entrypoint gr_satellites "$IMAGE" "$SAT" \
             --wavfile /data/in.wav --samp_rate "$RATE" $EXTRA \
             --kiss_out "/data/$NAME.kiss" --hexdump > "$OUT/$NAME.txt" 2>&1
         if grep -q "not found" "$OUT/$NAME.txt"; then R="satellite not found"; else R="$(grep -c "pdu length" "$OUT/$NAME.txt") frames"; fi
