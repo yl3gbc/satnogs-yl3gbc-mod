@@ -8,8 +8,13 @@ p = sys.argv[1]
 s = open(p, encoding='utf-8').read()
 old = "        sample_rate = find_sample_rate(str(self.baud), self.get_script_name())\n"
 new = ("        sample_rate = dispatcher_samp_rate(self.mode, self.baud)\n"
+       "        source = 'dispatcher'\n"
        "        if sample_rate is None:\n"
-       "            sample_rate = find_sample_rate(str(self.baud), self.get_script_name())\n")
+       "            sample_rate = find_sample_rate(str(self.baud), self.get_script_name())\n"
+       "            source = 'find_sample_rate'\n"
+       "        LOGGER.info('Observation %s: mode %s, baud %s, NORAD %s, IQ %s sps (%s)',\n"
+       "                    self.observation_id, self.mode, self.baud, self.norad_cat_id,\n"
+       "                    sample_rate, source)\n")
 helper = '''
 
 def dispatcher_samp_rate(mode, baud):
