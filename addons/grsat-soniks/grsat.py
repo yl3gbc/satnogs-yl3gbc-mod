@@ -8,7 +8,8 @@ from base64 import b64encode
 from datetime import datetime, timedelta
 from glob import glob
 from json import dump
-from os import kill, path, unlink
+from os import kill, makedirs, path, unlink
+from shutil import copyfile
 from struct import unpack
 from subprocess import DEVNULL, Popen
 
@@ -21,6 +22,22 @@ except ImportError:
     HAS_IMAGEDECODE = False
 
 LOGGER = logging.getLogger(__name__)
+
+IMAGE_SATCFG = '/usr/local/bin/sat.cfg'
+
+
+def ensure_satcfg(source=IMAGE_SATCFG):
+    """Copy sat.cfg once, as in SONIKS: operator edits are not overwritten."""
+    target = path.join(path.expanduser('~'), '.gr_satellites', 'sat.cfg')
+    if path.exists(target) or not path.isfile(source):
+        return
+    try:
+        makedirs(path.dirname(target), exist_ok=True)
+        copyfile(source, target)
+    except OSError as e:
+        LOGGER.warning('Unable to copy sat.cfg to %s: %s', target, e)
+    else:
+        LOGGER.info('sat.cfg copied to %s', target)
 
 SATYAML_DIR = '@SATYAML_DIR@'
 
@@ -37,6 +54,8 @@ GENERIC_FRAMINGS = {
 }
 GENERIC_DEVIATION_DIVISOR = {'FSK': 2, 'GFSK': 2, 'GMSK': 4, 'MSK': 4}
 MODE_ARGS = {USP_MODE: ['--syncword_threshold', '20', '--clk_bw', '0.1']}
+# Modes decoded by their own flowgraph: gr_satellites is not run (SONIKS decision 193).
+GRAPH_MODES = ('LoRa', 'GFSK USLP', 'LRPT', 'GENESIS FSK', 'FSK QUBIK')
 
 SATYAML_HEAD = 'name: {name}\nnorad: 0\ndata:\n  &tlm Telemetry:\n    unknown\ntransmitters:\n'
 TRANSMITTER = ('  {tname}:\n    frequency: 0\n    modulation: {modulation}\n'
@@ -174,6 +193,11 @@ class GrSat:
         return self.satyaml_file, f'generic satyaml {name}'
 
     def start_gr_satellites(self):
+        if self.mode in GRAPH_MODES:
+            LOGGER.info('gr_satellites not started for observation %d: mode %s has its own decoder',
+                        self.obs_id, self.mode)
+            return
+        ensure_satcfg()
         satellite, label = self._satellite()
         mode_args = MODE_ARGS.get(self.mode, [])
         LOGGER.info('Starting gr_satellites for observation %d at %d sps: %s %s', self.obs_id,

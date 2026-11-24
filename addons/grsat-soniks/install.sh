@@ -6,6 +6,7 @@ PKG=$("$P" -c "import satnogsclient,os;print(os.path.dirname(satnogsclient.__fil
 SATYAML=$(python3 -c "import satellites,os;print(os.path.dirname(satellites.__file__))")/satyaml
 [ -d "$SATYAML" ] || { echo "satyaml dir not found" >&2; exit 1; }
 sed "s|@SATYAML_DIR@|$SATYAML|" "$D/grsat.py" > "$PKG/radio/grsat.py"
+install -m 644 "$D/../soniks-satyaml/satyaml/sat.cfg" /usr/local/bin/sat.cfg
 "$P" - "$PKG/observer/observer.py" <<'PY'
 import sys
 p = sys.argv[1]
