@@ -18,6 +18,8 @@ Source: https://github.com/yl3gbc/satnogs-yl3gbc-mod (branch `upstream-addons`)
 | usp-ladder | USP decoding |
 | lora | LoRa decoder |
 | grsat-samprate | gr_satellites gets the IQ sample rate from the flowgraph dispatcher, as in SONIKS; logs mode, baud, NORAD and sample rate |
+| grsat-norad | gr_satellites gets the NORAD from the TLE, as in SONIKS, so satellites with a temporary SatNOGS NORAD (98xxx) are decoded |
+| grsat-soniks | gr_satellites satellite selection as in SONIKS: USP ladder 1200-9600 with --syncword_threshold 20 --clk_bw 0.1 for GMSK USP, generic satyaml when the satellite has none, no gr_satellites for modes with their own decoder, sat.cfg |
 | waterfall-soniks | Waterfall scale, contrast and colours as in SONIKS |
 | gr-satellites | gr-satellites built from the latest upstream source (github.com/daniestevez/gr-satellites) |
 | soniks-airspy | SoapyAirspy module built from source, replaces the Debian Airspy Soapy module |
