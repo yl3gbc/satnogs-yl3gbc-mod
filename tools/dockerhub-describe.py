@@ -31,6 +31,11 @@ Source: https://github.com/yl3gbc/satnogs-yl3gbc-mod (branch `upstream-addons`)
 | matplotlib-fix | Removes Debian's `mpl_toolkits/__init__.py` so matplotlib's mpl_toolkits import works |
 
 
+## Documentation
+
+- Add-ons and source: https://github.com/yl3gbc/satnogs-yl3gbc-mod/tree/upstream-addons
+- SDRplay RSP1A setup: https://github.com/yl3gbc/satnogs-yl3gbc-mod/blob/upstream-addons/addons/sdrplay/README.md
+
 ## Usage
 
 Pull the image:
