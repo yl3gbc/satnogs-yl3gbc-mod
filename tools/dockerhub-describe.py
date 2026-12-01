@@ -23,10 +23,13 @@ Source: https://github.com/yl3gbc/satnogs-yl3gbc-mod (branch `upstream-addons`)
 | waterfall-soniks | Waterfall scale, contrast and colours as in SONIKS |
 | gr-satellites | gr-satellites built from the latest upstream source (github.com/daniestevez/gr-satellites) |
 | soniks-airspy | SoapyAirspy module built from source, replaces the Debian Airspy Soapy module |
+| meteor-lrpt | METEOR-M LRPT image after the pass (meteor_demod + meteor_decode), as in SONIKS |
+| imagedecode-soniks | Images from telemetry frames (Geoscan, StratoSat, Sputnix and others), as in SONIKS |
+| sstv-soniks | SSTV from the pass audio for the SONIKS SSTV satellite list |
+| sdrplay | SDRplay RSP1A: official SDRplay API 3.15.2 and SoapySDRPlay3, API service runs inside the container |
 | gnuradio-prefs | Presets the GNU Radio buffer factory, no shmat warning on first run |
 | matplotlib-fix | Removes Debian's `mpl_toolkits/__init__.py` so matplotlib's mpl_toolkits import works |
 
-SDRplay (RSP1A) is **not** included.
 
 ## Usage
 
