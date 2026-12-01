@@ -1,5 +1,8 @@
 ARG BASE_IMAGE=satnogs-client:local
 FROM ${BASE_IMAGE}
+COPY --from=satnogs-monitor-build:local /opt/duckdb /opt/duckdb
+COPY --from=satnogs-monitor-build:local /opt/python /opt/python
+COPY --from=satnogs-monitor-build:local /opt/monitor /opt/monitor
 
 ARG ADDONS=""
 
