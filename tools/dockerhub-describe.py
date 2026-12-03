@@ -27,6 +27,7 @@ Source: https://github.com/yl3gbc/satnogs-yl3gbc-mod (branch `upstream-addons`)
 | imagedecode-soniks | Images from telemetry frames (Geoscan, StratoSat, Sputnix and others), as in SONIKS |
 | sstv-soniks | SSTV from the pass audio for the SONIKS SSTV satellite list |
 | sdrplay | SDRplay RSP1A: official SDRplay API 3.15.2 and SoapySDRPlay3, API service runs inside the container |
+| antenna-guard | Deletes future observations the antenna can never hear: fixed Yagi window, or a blocked sector (house, trees) in front of a GP antenna; set in station.env |
 | gnuradio-prefs | Presets the GNU Radio buffer factory, no shmat warning on first run |
 | matplotlib-fix | Removes Debian's `mpl_toolkits/__init__.py` so matplotlib's mpl_toolkits import works |
 
@@ -35,6 +36,7 @@ Source: https://github.com/yl3gbc/satnogs-yl3gbc-mod (branch `upstream-addons`)
 
 - Add-ons and source: https://github.com/yl3gbc/satnogs-yl3gbc-mod/tree/upstream-addons
 - SDRplay RSP1A setup: https://github.com/yl3gbc/satnogs-yl3gbc-mod/blob/upstream-addons/addons/sdrplay/README.md
+- antenna-guard settings (station.env): https://github.com/yl3gbc/satnogs-yl3gbc-mod/blob/upstream-addons/addons/antenna-guard/README.md
 
 ## Usage
 
