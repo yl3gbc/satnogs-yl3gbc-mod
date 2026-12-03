@@ -9,8 +9,8 @@ import re
 import time
 from datetime import datetime, timedelta, timezone
 
-import ephem
 import requests
+from skyfield.api import EarthSatellite, load, wgs84
 
 API = os.environ.get("SATNOGS_NETWORK_API_URL", "https://network.satnogs.org/api/").rstrip("/") + "/"
 STATION = os.environ["SATNOGS_STATION_ID"]
@@ -18,7 +18,7 @@ HEADERS = {"Authorization": "Token " + os.environ["SATNOGS_API_TOKEN"]}
 INTERVAL = int(os.environ.get("SATNOGS_NETWORK_API_QUERY_INTERVAL", "60"))
 STEP = timedelta(seconds=10)
 NEXT = re.compile(r'<([^>]+)>;\s*rel="next"')
-DEG = 57.29578
+TS = load.timescale(builtin=True)
 
 
 def setting(*names):
@@ -52,15 +52,12 @@ def future_observations():
 
 def pass_track(o):
     """(azimuth, elevation) in degrees every STEP from start to end of the observation."""
-    sat = ephem.readtle(o["tle0"], o["tle1"], o["tle2"])
-    obs = ephem.Observer()
-    obs.lat, obs.lon = str(o["station_lat"]), str(o["station_lng"])
-    obs.elevation = o["station_alt"]
+    sat = EarthSatellite(o["tle1"], o["tle2"], o["tle0"], TS)
+    here = wgs84.latlon(o["station_lat"], o["station_lng"], elevation_m=o["station_alt"])
     t, end = ts(o["start"]), ts(o["end"])
     while t <= end:
-        obs.date = t.replace(tzinfo=None)
-        sat.compute(obs)
-        yield float(sat.az) * DEG, float(sat.alt) * DEG
+        alt, az, _ = (sat - here).at(TS.from_datetime(t)).altaz()
+        yield az.degrees, alt.degrees
         t += STEP
 
 
