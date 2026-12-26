@@ -1,6 +1,6 @@
 [Service]
 WorkingDirectory=%h/Satnogs/satnogs-yl3gbc-mod
-ExecStart=/home/yl3gbc/.cargo/bin/uv run python -m http.server 8080 --bind 127.0.0.1 -d addons/monitor/app/src/monitor/static
+ExecStart=/home/yl3gbc/.cargo/bin/uv run python addons/monitor/serve.py
 Restart=always
 RestartSec=3
 [Install]
