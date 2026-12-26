@@ -5,7 +5,7 @@ ARG DEBIAN_IMAGE=debian:bookworm-slim
 
 FROM ${DEBIAN_IMAGE} AS duckdb
 ARG JOBS=5
-ARG DUCKDB_CORE_REF=e08224d653fcade680e471709e9a9035223989df
+ARG DUCKDB_CORE_REF=5b661ff8e6
 RUN apt-get update && apt-get install -y --no-install-recommends \
         build-essential ca-certificates cmake git ninja-build python3 && \
     rm -rf /var/lib/apt/lists/*
